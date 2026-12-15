@@ -69,9 +69,10 @@
       <version>7.29.0</version>
     </dependency>
     <dependency>
-      <!-- Reads OSV-Scanner's JSON report (the libraries check). Version comes from the Jackson BOM above. -->
+      <!-- Reads OSV-Scanner's JSON report (the libraries check). Version matches the Jackson BOM above. -->
       <groupId>com.fasterxml.jackson.core</groupId>
       <artifactId>jackson-databind</artifactId>
+      <version>2.21.10</version>
     </dependency>
     <dependency>
       <groupId>org.slf4j</groupId>
