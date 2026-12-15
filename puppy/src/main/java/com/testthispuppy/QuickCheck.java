@@ -26,6 +26,7 @@ import java.util.stream.Stream;
  *                   with --trust, because running tests runs the project's code. The copy is deleted afterwards.
  *   a site          any other http(s) address: loaded in a real browser (console errors, same-site links, error
  *                   pages, security headers). Read-only: no forms are submitted.
+ *   desktop         "desktop <scenario.json> --trust" launches a local Windows desktop app and runs UI Automation steps.
  * Prefix site:, repo: or code: to say which, when the address is ambiguous.
  *
  * Options: --level quick|standard|thorough  --checks a,b  --language java|javascript  --globals A,B  --skip a,b
@@ -38,8 +39,23 @@ public final class QuickCheck {
     /** Runs the check and returns the process exit code: 0 all passed, 1 something failed. */
     public static int run(String[] args) throws Exception {
         if (args.length == 0) {
-            System.out.println("usage: check <snippet file | - | project folder | Git URL | site URL> [options]   (see QuickCheck.java)");
+            System.out.println("usage: check <snippet file | - | project folder | Git URL | site URL> [options] | check desktop <scenario.json> --trust");
             return 2;
+        }
+        if (args[0].equalsIgnoreCase("desktop")) {
+            if (args.length < 2) {
+                System.out.println("usage: check desktop <scenario.json> --trust [--out folder]");
+                return 2;
+            }
+            Map<String, String> desktopOptions = options(args);
+            Path desktopOut = Path.of(desktopOptions.getOrDefault("out", "puppy-check")).toAbsolutePath();
+            Files.createDirectories(desktopOut);
+            List<TestResult> desktopResults = DesktopCheck.run(Path.of(args[1]), desktopOptions, desktopOut);
+            Reporter.print(desktopResults);
+            Reporter.write(desktopResults, desktopOut.resolve("report.json"));
+            Reporter.writeHtml(desktopResults, desktopOut.resolve("report.html"));
+            System.out.println("  report: " + desktopOut.resolve("report.html"));
+            return desktopResults.stream().allMatch(TestResult::passed) ? 0 : 1;
         }
         String target = args[0];
         Map<String, String> options = options(args);

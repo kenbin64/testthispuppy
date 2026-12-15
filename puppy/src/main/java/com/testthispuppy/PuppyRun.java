@@ -15,6 +15,8 @@ import java.util.Map;
  *   mvn -q -pl puppy exec:java                      uses puppy/puppy.properties
  *   mvn -q -pl puppy exec:java -Dexec.args=FILE     uses another properties file
  *   mvn -q -pl puppy exec:java -Dexec.args="check TARGET"   the quick check (snippet, project, repository or site)
+ *   mvn -q -pl puppy exec:java -Dexec.args="hosted"  hosted dashboard and encrypted relay
+ *   mvn -q -pl puppy exec:java -Dexec.args="runner"  local runner for a hosted dashboard
  */
 public final class PuppyRun {
     private PuppyRun() {
@@ -30,6 +32,15 @@ public final class PuppyRun {
         try {
             if (args.length > 0 && args[0].equals("web")) {        // the browser app: web [--phone] [--port N]
                 WebApp.run(java.util.Arrays.copyOfRange(args, 1, args.length));
+                code = 0;
+            } else if (args.length > 0 && args[0].equals("hosted")) { // the hosted dashboard and encrypted relay
+                HostedRelay.run();
+                code = 0;
+            } else if (args.length > 0 && args[0].equals("runner")) { // local runner for a hosted dashboard
+                HostedRunner.run(java.util.Arrays.copyOfRange(args, 1, args.length));
+                code = 0;
+            } else if (args.length > 0 && args[0].equals("hosted-secret")) {
+                System.out.println(HostedRunner.newSecret());
                 code = 0;
             } else if (args.length > 0 && args[0].equals("check")) {      // the quick check: check <target> [options]
                 code = QuickCheck.run(java.util.Arrays.copyOfRange(args, 1, args.length));

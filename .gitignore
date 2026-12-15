@@ -13,3 +13,9 @@ puppy/demo-frames/
 
 puppy/code-fixes.md
 puppy/puppy-report-*.json
+.dotnet-cli/
+desktop-runner/bin/
+desktop-runner/obj/
+real-cert.err
+puppy-check/report.json
+puppy-check/report.html

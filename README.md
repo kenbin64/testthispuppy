@@ -1,37 +1,221 @@
 # TestThisPuppy
 
-**QA in a box.** Point it at a web application and its database, and one command tests the network path, the API, the forms, wrong input, SQL injection, race conditions and whole user workflows, then puts the database back exactly as it found it.
+**Live page:** [testthispuppy.com](https://testthispuppy.com/)
+
+**QA in a box.** Point it at a web application and its database, and one command tests the network path, the API, the forms, wrong input, SQL injection, race conditions and whole user workflows, then puts the database back exactly as it found it. Point it at code instead and it lints, runs the project's unit tests, and plants bugs to test the tests.
 
 Most tests either mock the database, which tests the mock and not the system, or run against a shared database and leave rows behind. TestThisPuppy tests the real thing: a running application, a real PostgreSQL database and a real browser. Then it leaves no trace.
 
-## What it tests
+## Purpose: Human → AI → Software
 
-| Check | What it proves |
-|---|---|
-| Connection | The database host resolves, its port answers, a real login runs `SELECT 1`, and the network route is traced |
-| HTTP | Each API call in a simple table returns the expected status and text |
-| Happy path | Every form, filled with believable Latin dummy data, saves |
-| Wrong input | Each field, given a wrong value with the browser's own checks switched off, is refused cleanly by the server: not saved, and not a crash |
-| SQL injection | Attack strings through every text field and the API drop no table, delete no rows, and are stored only as plain text (throwaway database only) |
-| Race conditions | Many requests released at the same instant all succeed, and exactly that many rows appear |
-| Workflows | Multi-step macros, written by hand or recorded by clicking through the app, run as many times as you like with fresh data |
-| Cleanup | The database matches its starting snapshot exactly, including the id sequences |
-| Log analysis | Stack traces are reduced to root causes, secrets hidden, and Claude can explain each failure (optional) |
+AI is good at writing software. It belongs in production only where cognition or judgment is needed, not in place of ordinary repetition, because the same AI task can drift between runs. Software given the same conditions returns the same answer every time.
 
-## No AI needed, not a single token
+So TestThisPuppy checks the code people and AI write with ordinary, repeatable software:
 
-Every check above is ordinary, deterministic software: the same code gets the same answer, every run, with no AI call and no token spent. AI is included, but anything can be done by hand or with AI's help, your choice: the optional failure explainer asks Claude (Anthropic's API, with your own key) to explain a stack trace. It is charged by the token, and only when you switch it on.
+1. **Human:** sets the goal, rules, acceptance criteria and what must not be broken; decides what still needs judgment or a manual look.
+2. **AI:** can write the code, the tests and the fix list. It is never the verdict.
+3. **Software:** lints the code, tests the tests, exercises the running app and its real database, and restores everything exactly.
+
+**No AI is needed to check AI.** Every core check is deterministic software: same input and conditions, same verdict, zero AI tokens. The optional failure explainer asks Claude to explain a stack trace from redacted evidence; it is off by default, uses your own Anthropic API key, and costs tokens only when switched on.
+
+Every engine it calls is open source and free: JUnit, Selenium, Testcontainers, PostgreSQL, PMD, SpotBugs, ESLint, Stylelint, CSSTree, PIT and OSV-Scanner.
+
+## What it tests: every test type
+
+| Group | Test type | What it checks, and where it runs |
+|---|---|---|
+| Code and libraries | **Syntax check** | Unreadable or unparseable files are reported before anything else. Desktop app; Lite for JavaScript and CSS. |
+| Code and libraries | **Static analysis (lint)** | Structure, likely bugs, practices, security and style with PMD (Java), ESLint (JavaScript), Stylelint (CSS) and CSSTree (Lite CSS). Desktop app; Lite for snippets. |
+| Code and libraries | **Bytecode bug scan** | SpotBugs reads compiled Java classes for likely bugs. Desktop app on Java projects. |
+| Code and libraries | **Library vulnerability scan** | OSV-Scanner checks `pom.xml`, `package-lock.json`, `requirements.txt` and other dependency files for known vulnerabilities and rates each one by severity. Desktop app; needs Docker and network. |
+| Exposure checks | **Reflected XSS probe** | Harmless marked HTML sent in listed query parameters and API paths must come back escaped or not at all. Desktop app (`xss.paths`) and quick check (`--xss /path?q=`); site plans generate targets for search forms. |
+| Exposure checks | **Error-page exposure** | Error responses are probed for leaked stack traces from Java, Spring, Python and Node.js. Desktop full run (`errors.check`) and quick site check. |
+| Tests and test quality | **Project unit tests** | Runs the project's own tests: Maven reports every test by name; npm projects run their test script. Quick check on a trusted project folder. |
+| Tests and test quality | **Mutation testing** | PIT plants small bugs in Java code one at a time and reruns the tests. A surviving bug is a gap in the tests. Minimum score defaults to 80 percent. Desktop app and quick check on Maven projects with the pitest plugin. |
+| Network and database | **Connection check** | Resolves the database host, reaches its port, logs in and runs `SELECT 1`, then traces the network route as information. Desktop full run before anything touches the database. |
+| Network and database | **Database guard** | Refuses unapproved databases and any address containing "prod" for external databases. Desktop full run in external mode. |
+| Network and database | **Snapshot, seed and exact restore** | Records every row and sequence, seeds believable Latin dummy rows parents first, restores in one transaction, then verifies a second snapshot matches the first exactly. Desktop full run; internal mode creates and deletes a throwaway PostgreSQL in Docker. |
+| HTTP and browser | **HTTP table tests** | Sends each request and checks status and expected text (GET, POST, PUT, DELETE and others). Desktop full run; Lite HTTP tab where the server allows browser CORS. |
+| HTTP and browser | **Happy-path form test** | Fills every form field with believable dummy data, submits, and expects the saved page text. Desktop full run in a real browser (Selenium). |
+| HTTP and browser | **Wrong-input test** | Gives each field a wrong value with the browser's own checks bypassed; the server must refuse cleanly: not save and not return 500. Desktop full run. |
+| HTTP and browser | **SQL injection test** | Classic attack strings through every text field and API path or body; tables and rows stay intact and any saved text is stored literally. Desktop full run in the internal throwaway database only; refused elsewhere. |
+| HTTP and browser | **Race-condition test** | Releases many identical create requests at once; every request succeeds and the table grows by exactly that many rows. Desktop full run (`race.*` settings). |
+| HTTP and browser | **Workflow and macro tests** | Multi-step tables or clicks recorded by `MacroRecorder`, repeated with fresh dummy data, with optional database row expectations. Desktop full run (`macros` folder and `macro.repeat`); demo frames are recorded when enabled. |
+| Sites, desktop and analysis | **Site check (read-only)** | Page answer and timing, real-browser console errors, same-site broken links, stylesheet loading, own CSS lint with Stylelint, error-page stack traces, and missing security headers listed as advice. Quick check on a site URL; never submits forms. |
+| Sites, desktop and analysis | **Site map and test plan** | Crawls pages and forms read-only and writes a plan with HTTP cases, page tests, macros and XSS probes for a copy of the site; the live-site guard refuses the original. Quick check with `--plan --copy <url>`. |
+| Sites, desktop and analysis | **Windows desktop scenario** | Launches a reviewed local app with `--trust`, uses UI Automation to click, double-click, invoke, drag, press keys and set values, and verifies windows, text and process state; isolates app data by default and cleans up. Desktop runner via `check.cmd desktop`. |
+| Sites, desktop and analysis | **Log analysis** | Reduces the app log to distinct root causes with secrets hidden and writes `puppy-analysis.md`. Desktop full run. |
+| Sites, desktop and analysis | **Optional AI failure explanation** | Off by default. With your own Anthropic key, Claude explains failures from redacted evidence and is charged by tokens only when enabled. Desktop full run; never the pass or fail verdict. |
+
+## Test first, in natural language
+
+Test-first programming does not need an AI coding assistant. Write the expected HTTP calls, page checks or browser workflow as plain table rows before the feature exists, run the check and watch it fail (red), build until it passes (green), and keep the table as the regression test. The tables are ordinary natural-language programming that deterministic software executes: no model writes the test and no model decides the verdict.
+
+```
+name                   | method | path                         | body | expectedStatus | expectedText
+read a seeded customer | GET    | /api/customers/{customer.id} |      | 200            | {customer.name}
+create a customer      | POST   | /api/customers               | {"name": "Lorem", "email": "l@e.test"} | 201 | Lorem
+```
+
+```
+name                   | path           | expectedText
+fill the customer form | /customers/new | Saved customer
+```
+
+```
+action      | target         | value
+open        | /customers/new |
+type        | name=email     | {dummy:email}
+submit      |                |
+expect-text |                | Saved customer
+```
+
+**Reports are data, not one collapsed number.** Every test or step keeps its own row in the JSON report and the HTML report, with its kind, name, outcome, duration and detail. A failed row names the line or field.
+
+**The database is real, never a mock.** Internal mode creates a throwaway PostgreSQL in Docker, creates the real schema, seeds real rows, runs every check against them and deletes the container at the end. In external mode the database is snapshotted first, restored in one transaction and checked against a second snapshot; one test cannot leak state into the next.
 
 ## Two database modes
 
-- **External:** connect to an existing test database with credentials. It must be on an approved list, and it is restored to its exact snapshot afterwards.
-- **Internal:** a brand-new PostgreSQL is created in Docker for the run, the app is started against it, and everything is deleted at the end. SQL injection tests only run here.
+| | External | Internal |
+|---|---|---|
+| Database | Yours, with credentials | Throwaway, created by the run in Docker |
+| App | Already running | Started by the run (`app.command`) |
+| After the run | Restored to its exact snapshot | Restored, verified, then deleted entirely |
+| SQL injection tests | Refused and reported as skipped | Allowed |
+
+- **External mode** (`db.mode=external`, the default) connects to an existing test database. It must be on the approved list (`db.allowed`), and any address containing "prod" is refused.
+- **Internal mode** (`db.mode=internal`) creates a brand-new PostgreSQL with Testcontainers, applies your schema file (`db.schema`), starts the app against it and deletes everything afterwards.
+- **Code-only mode** (`db.mode=none`) runs the code checks and mutation testing with no app and no database; see `puppy/puppy-code.properties`.
+
+## Install
+
+You need:
+
+- **Java 21** and **Maven**
+- **Docker** (for throwaway PostgreSQL databases and OSV-Scanner)
+- **Google Chrome** (Selenium finds and downloads the matching ChromeDriver itself)
+- **Node.js** (optional; ESLint and Stylelint are installed once into `~/.testthispuppy` when JavaScript or CSS checks run)
+- **Windows, .NET 10 SDK and an interactive desktop session** (only for native Windows desktop scenarios)
+
+```
+git clone https://github.com/kenbin64/testthispuppy.git
+cd testthispuppy
+mvn -q install
+```
+
+On Windows, if Maven reports a certificate error (common behind antivirus that inspects secure traffic):
+
+```
+set MAVEN_OPTS=-Djavax.net.ssl.trustStoreType=Windows-ROOT
+```
+
+## Quick check: no settings file
+
+Point it at something and it works out what to do:
+
+```
+check.cmd -                                   code piped in, e.g.  type Snippet.java | check.cmd -
+check.cmd Game.java                           one source file
+check.cmd C:\code\my-app                      a project folder
+check.cmd https://github.com/owner/repo       a Git repository
+check.cmd https://my-site.example             a running site or web app
+check.cmd https://my-site.example --plan --copy http://localhost:8080   turn a site into a test plan
+check.cmd desktop scenario.json --trust      a Windows desktop scenario (launches the named app)
+```
+
+On Mac and Linux use `./check.sh` instead of `check.cmd`.
+
+| Target | What it checks |
+|---|---|
+| A snippet or one file | Syntax first, then bugs and practices. A Java fragment is wrapped so it parses without moving line numbers. |
+| A project folder | Code check and libraries; the project's own unit tests (Maven: every test by name; npm: the test script); test the tests (Maven projects with the pitest plugin). |
+| A Git repository | Copied to a temporary folder, read, then deleted: code and libraries. Tests are not run and the project is not built unless you add `--trust`. |
+| A site | Real-browser read-only check: answer and timing, console errors, same-site broken links, stylesheet failures, CSS lint (`css-fixes.md`), error-page stack traces, and security headers as advice. No forms are submitted. |
+| A Windows desktop scenario | Launches only the executable in the reviewed scenario and checks it through Windows UI Automation. Requires `--trust`. |
+
+Use `site:`, `repo:` or `code:` to say which kind of address you mean when it is ambiguous. Options: `--level quick|standard|thorough`, `--checks`, `--language`, `--globals`, `--skip`, `--trust`, `--no-tests`, `--no-mutation`, `--xss /path?q=` (sites), `--settle` (milliseconds for site scripts, default 3000), `--out` (report folder, default `puppy-check`).
+
+## Full run
+
+Internal mode (no database or app needs to be running):
+
+```
+cd puppy
+mvn -q exec:java -Dexec.args=puppy-internal.properties
+```
+
+External mode, with the demo app and its database already running on port 8080:
+
+```
+docker compose up -d
+java -jar demo-app/target/demo-app-1.0.0.jar
+cd puppy
+mvn -q exec:java
+```
+
+Code-only mode:
+
+```
+cd puppy
+mvn -q exec:java -Dexec.args=puppy-code.properties
+```
+
+Every run follows the same order: guard, connection check, snapshot, seed, HTTP tests, race test, browser checks (happy path, wrong input, SQL injection), macros, restore, verify, optional code check, optional mutation testing, log analysis, report. Cleanup runs in a `finally` block even when a step throws. The process exits 0 when everything passed, 1 when a test failed, and 2 if the run itself crashed.
+
+## In your browser: local web app or TestThisPuppy Lite
+
+**Local web app:** run `web.cmd` (Windows) or `./web.sh` (Mac and Linux). A page opens: paste code, or pick a project folder, a Git address or a website; press **Run the check**; watch the log live; read pass and fail counts, failures and issues worth a look, with links to the full report and the fix list. Past checks are listed below.
+
+Everything runs on your computer and nothing is uploaded. The server answers only this computer, and every request needs the secret token in the address it opened. Add `--phone` to also use it from a phone or tablet on the same Wi-Fi: the window shows an address and a 6-digit PIN (five wrong PINs lock phone sign-in until restart). Build once first with `mvn -q install -DskipTests`.
+
+**TestThisPuppy Lite** is the part that fits in a web page: ESLint and CSSTree lint for JavaScript and CSS snippets, plus HTTP checks, all in the browser with nothing uploaded and no install. The live page at [testthispuppy.com](https://testthispuppy.com/) runs the testing lint above the fold. The full browser version is at [appl.butterflyfx.app/testthispuppy](https://appl.butterflyfx.app/testthispuppy/). A web page can only read HTTP answers from servers that send `Access-Control-Allow-Origin`; the desktop app has no such limit.
+
+## Hosted dashboard with a local runner
+
+The hosted mode separates the dashboard from the machine that runs the checks. The dashboard can be hosted behind HTTPS; a runner on your computer connects outbound, receives jobs, and runs `QuickCheck` locally. Project folders stay on the runner, and database and network connections are made from the runner computer.
+
+Job details, live logs and reports are encrypted with AES-GCM in the dashboard and runner. The relay API stores only encrypted payloads plus job IDs, status and timestamps; it never receives the shared job key. This is a single-owner prototype with one runner token, not a multi-account hosted service. The dashboard HTML is served by the relay, so host it only where you trust the operator. The relay persists its encrypted queue and history under `/data` in the included Docker setup.
+
+Build the project first with `mvn -q install -DskipTests`. Generate three independent secrets (run this command once per secret):
+
+```
+mvn -q -f puppy/pom.xml exec:java -Dexec.args="hosted-secret"
+```
+
+Use one as `TESTTHISPUPPY_HOSTED_ADMIN_TOKEN`, one as `TESTTHISPUPPY_HOSTED_RUNNER_TOKEN`, and one as `TESTTHISPUPPY_HOSTED_JOB_KEY`. Set the admin and runner tokens on the hosted service. Set the matching runner token and job key on the local runner. Enter the admin token and job key in the dashboard tab.
+
+For a local development start on Windows, set the admin and runner token environment variables and run `hosted.cmd` (`hosted.sh` on Mac and Linux). For a Docker host, configure the environment variables and run:
+
+```
+docker compose -f compose.hosted.yml up --build -d
+```
+
+The container binds to `127.0.0.1:8080`; put it behind a TLS reverse proxy before connecting from the public internet. Then start the local runner from this repository:
+
+```
+TESTTHISPUPPY_HOSTED_URL=https://your-domain.example
+TESTTHISPUPPY_HOSTED_RUNNER_TOKEN=<matching-runner-token>
+TESTTHISPUPPY_HOSTED_JOB_KEY=<matching-job-key>
+./runner.sh
+```
+
+On Windows, set the same variables in PowerShell and run `runner.cmd`. The runner stores full reports locally in `~/.testthispuppy/hosted-runs`; the dashboard receives only the encrypted report and shows it after decrypting it in your browser tab. A relay restart marks any active check as interrupted rather than silently rerunning it.
+
+## Native Windows desktop checks
+
+TestThisPuppy includes a Windows UI Automation runner for native desktop applications. Review a scenario file, then run it with the explicit `--trust` flag because it launches the named program:
+
+```powershell
+C:\projects\testthispuppy\check.cmd desktop C:\path\to\desktop-scenario.json --trust --out C:\path\to\qa-report
+```
+
+The runner requires Windows, .NET 10 SDK, an interactive desktop session, and a built TestThisPuppy Maven module. It can locate controls by UI Automation name, automation ID, and control type, and exercise click, double-click, invoke, dragDrop, pressKey, and set-value actions. It also verifies windows, text, and process state, and can wait for controls. Temporary app data is isolated by default and removed after a passing run; on failure it can be kept for diagnosis. It closes only the process it started. See [docs/DESKTOP.md](docs/DESKTOP.md) for the scenario format and boundaries: UI Automation checks do not assert pixels, audio quality, external hardware, or every Windows configuration.
 
 ## What it found on its first run
 
 Against the demo app in this repository, the wrong-input checks found four real bugs that the browser's own checks had been hiding. The server saved a customer with an empty name, saved "not-an-email" as an email address, crashed with a server error on an order for a customer that does not exist, and saved an order with an empty product. The fixes are in the demo app, and four regression tests now pin them. Those tests were run against the original code to prove they catch the bugs: they failed there, and they pass now.
 
-## A real run
+## A real run and the tests behind the tester
 
 Internal mode, each macro repeated 50 times: **143 passed, 0 failed**, including:
 
@@ -45,67 +229,50 @@ Internal mode, each macro repeated 50 times: **143 passed, 0 failed**, including
   PASS  cleanup  delete the throwaway database          0 ms  container stopped and removed
 ```
 
-Behind it are 55 unit, controller, regression and error-path tests. The error-path tests force every failure branch on purpose: a seed that cannot succeed, an unreachable database, a restore blocked partway through (it rolls back completely), an app that dies at start, and more.
+Behind it are **112 tests for the puppy plus 19 for the demo app (131 in all)**:
+
+- **Tester unit, controller and regression tests:** `DummyValuesTest`, `HttpTesterTest`, `PageScannerTest`, `PlumbingTest`, `ReporterTest`, `LogAnalyzerTest`, `MacroRecorderTest`, `MutationCheckTest`, `ExposureChecksTest`, `SitePlanTest`, `QuickCheckTest`, `CodeCheckTest`, `WebAppTest`, `WrongValuesTest`, `ConnectionCheckTest`, `FrameRecorderTest`, and `SiteCheckTest`. `SiteCheckTest` drives real headless Chrome against local pages to check console errors, broken links, CSS lint and error-page advice.
+- **Failure paths:** `FailurePathsTest` forces every error branch on purpose: a seed that cannot succeed, an unreachable database, a restore blocked partway through (it rolls back completely), an app that dies at start, a page without a submit button, a missing test file.
+- **Real database checks:** `FailurePathsTest` and `InternalDatabaseChecksTest` start a throwaway PostgreSQL in Docker and run with no database mocks. Twelve puppy tests use Docker; the other 100 puppy tests and the 19 demo-app tests run without Docker.
+- **Hosted mode:** `HostedRelayTest` covers tokens, job lifecycle, malformed input, restart persistence and queue trimming; `HostedRunnerTest` covers secret generation, URL normalization, AES-GCM round trips and tamper rejection.
+- **Desktop:** `DesktopCheckTest` covers the `--trust` refusal, missing scenario handling and platform guards on Windows.
+
+`.github/workflows/ci.yml` runs `mvn -B install` and a full internal-mode run on every push and pull request, and keeps the report, analysis, app log and failure screenshots as artifacts.
+
+## Benchmarks and recorded results
+
+- **First run on the demo app:** 4 real bugs found by wrong-input checks, hidden from the browser's own validation.
+- **Recorded internal-mode run:** 143 of 143 checks passed, each workflow repeated 50 times, including 25 requests fired at once (exactly 25 rows appeared) and 15 SQL injection attacks (every table intact). The database matched its starting snapshot exactly, including id sequences.
+- **Bug-zoo benchmark:** 21 defects planted on purpose in a small Spring Boot app (9 behaviour, 9 code, 2 weak tests, 1 vulnerable library). In v2, TestThisPuppy found **18 of 21 with a written spec** and **15 of 21 automatically**, against **12 of 21 for all the other tools together** (SonarQube Community, SpotBugs + FindSecBugs, OWASP ZAP and OSV-Scanner). The v2 fixes were designed from the first pass's misses, so the score shows those fixes work, not how the tool does on unseen code. Method, answer key and raw output are in [benchmark/RESULTS.md](benchmark/RESULTS.md), [benchmark/METHOD.md](benchmark/METHOD.md) and [benchmark/COMPARISON.md](benchmark/COMPARISON.md).
+- **Mutation testing the demo app:** before the tests were strengthened, they ran 99 percent of the lines but caught only 31 of 41 planted bugs; after the fix, the recorded internal and code runs caught 53 of 53 planted bugs.
+- **Three Pillars gate:** a separate companion project caught 41 of 41 planted bugs on a real Java project in about fourteen seconds for zero AI tokens, where one AI-review pass spent about 1,500 tokens. See [kwbingham.com/work/three-pillars](https://kwbingham.com/work/three-pillars).
 
 ## Watch it, or run the demo
 
-- **Watch a recorded real run, step by step:** [butterflyfx.us/work/testthispuppy-demo.html](https://butterflyfx.us/work/testthispuppy-demo.html)
+- **Open the live page:** [testthispuppy.com](https://testthispuppy.com/)
+- **Watch a recorded real run, step by step:** [kwbingham.com/work/testthispuppy-demo](https://kwbingham.com/work/testthispuppy-demo)
+- **Case study:** [kwbingham.com/work/testthispuppy](https://kwbingham.com/work/testthispuppy)
 - **Run the demo yourself:** with Java 21, Maven, Docker and Chrome installed, run `demo.cmd` (Windows) or `./demo.sh` (Mac and Linux) from this folder. It checks what it needs, builds everything, runs every check on a throwaway database with Chrome visible so you can watch, and opens an HTML report at the end. Each browser step is also saved as a captioned frame in `puppy/demo-frames`.
-
-## In your browser, on your computer or your phone
-
-Run `web.cmd` (Windows) or `./web.sh` (Mac and Linux). A page opens: paste code, or pick a project folder, a Git
-address or a website; press **Run the check**; watch the log live; read the result as pass and fail counts, the
-failures and the issues worth a look, with links to the full report and the fix list. Past checks are listed below.
-
-Everything runs on your computer and nothing is uploaded. The server answers only this computer, and every request
-needs the secret token in the address it opened. Add `--phone` to also use it from a phone or tablet on the same
-Wi-Fi: the window shows an address and a 6-digit PIN (five wrong PINs lock phone sign-in until restart).
-
-## Quick start
-
-You need Java 21, Maven, Docker and Chrome.
-
-```
-git clone https://github.com/kenbin64/testthispuppy.git
-cd testthispuppy
-mvn -q install                                             # build and run the unit tests
-cd puppy
-mvn -q exec:java -Dexec.args=puppy-internal.properties     # the full run, on a throwaway database
-```
-
-On Windows, if Maven reports a certificate error (common behind antivirus that inspects secure traffic): `set MAVEN_OPTS=-Djavax.net.ssl.trustStoreType=Windows-ROOT`.
-
-## Tests are tables
-
-Every kind of test is a plain table: a header row, then one row per test. Anyone can add a test without writing code.
-
-```
-name                   | method | path                         | body | expectedStatus | expectedText
-read a seeded customer | GET    | /api/customers/{customer.id} |      | 200            | {customer.name}
-```
-
-```
-action      | target         | value
-open        | /customers/new |
-type        | name=email     | {dummy:email}
-submit      |                |
-expect-text |                | Saved customer
-```
 
 ## Documentation
 
 - [User guide](docs/GUIDE.md): modes, every setting, writing tests, the checks, reading the report, CI and troubleshooting
 - [Macros](docs/MACROS.md): workflow steps, recording by clicking through the app, and running hundreds of variations
 - [Architecture](docs/ARCHITECTURE.md): the classes, why it snapshots instead of rolling back, the safety rules, and the tests behind it
+- [Windows desktop checks](docs/DESKTOP.md): scenario format, supported UI Automation actions, app-data isolation and limits
+- [Benchmark results](benchmark/RESULTS.md), [method](benchmark/METHOD.md) and [feature comparison](benchmark/COMPARISON.md)
 
 ## Layout
 
 ```
-demo-app/   a small Spring Boot app (customers and orders, REST and HTML forms, embedded Tomcat) to test against
-puppy/      the tester, one class per job, with its settings, test tables and macros
-docs/       the guides
-.github/    the CI workflow that runs everything on every push
+demo-app/       a small Spring Boot app (customers and orders, REST and HTML forms, embedded Tomcat) to test against
+puppy/          the tester, one class per job, with its settings, test tables and macros
+desktop-runner/ the Windows UI Automation runner used by native desktop scenarios
+benchmark/      the 21-defect bug zoo, answer key and comparison results
+puppy-check/    default folder for quick-check reports (report.html, report.json, code-fixes.md)
+docs/           the guides
+.github/        the CI workflow that runs everything on every push
+Dockerfile.hosted, compose.hosted.yml, hosted.*, runner.*   hosted dashboard and local runner
 ```
 
 ## Known limits
@@ -114,7 +281,10 @@ docs/       the guides
 - Every table needs a primary key, so rows can be told apart.
 - If a test points an existing row at a brand-new parent and also deletes an original parent, the restore order can hit a foreign key. The restore then rolls back and reports the failure instead of leaving a half-restored database.
 - The form filler picks the first real option in each dropdown and ticks every checkbox. Pages that need specific values are better covered by a macro.
-- The AI analysis is built and its prompt is tested, but it needs your own Anthropic API credentials, and each analysis is a paid call.
+- The browser Lite version is a subset: it checks code snippets and HTTP answers the browser is allowed to read, not Java projects, unit tests, mutation testing, databases or CORS-blocked servers.
+- Software checks what it is told to check. Passing tests and a high mutation score mean the tests are strong and the code passes them, not that the specification is right. Real-world performance, novel security and whether a product is good need human judgment.
+- Desktop checks launch local programs and interact with the user's visible desktop, so `--trust` is mandatory. They do not assert pixels, audio quality, external hardware, or every Windows configuration.
+- The optional AI analysis is built and its prompt is tested, but it needs your own Anthropic API credentials, each analysis is a paid call, and it is off by default.
 
 ## Credit
 

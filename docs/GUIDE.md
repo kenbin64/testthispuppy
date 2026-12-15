@@ -12,6 +12,7 @@ check.cmd Game.java                           one source file
 check.cmd C:\code\my-app                      a project folder
 check.cmd https://github.com/owner/repo       a Git repository
 check.cmd https://my-site.example             a running site or web app
+check.cmd desktop scenario.json --trust      a Windows desktop scenario (launches the named app)
 ```
 
 | Target | What it checks |
@@ -20,8 +21,11 @@ check.cmd https://my-site.example             a running site or web app
 | A project folder | The code check and its libraries; the project's own unit tests (Maven: every test by name; npm: the test script); test the tests (Maven projects with the pitest plugin). |
 | A Git repository | Copied to a temporary folder, read, then deleted: the code and its libraries. Its tests are not run and it is not built unless you add `--trust`, because running tests or a build runs the project's own code. |
 | A site | Loaded in a real browser: does it answer and how fast, JavaScript errors on the console, same-site links that are broken, stylesheets that fail to load, mistakes in the site's own CSS (Stylelint; written to `css-fixes.md`), error pages that show a stack trace, and security headers (listed as advice). It only reads: no forms are submitted. |
+| A Windows desktop scenario | Launches only the executable in the reviewed scenario and uses UI Automation to interact with named controls and verify windows, text, and process state. Requires `--trust`, Windows, .NET 10 SDK, and an interactive desktop session. |
 
 Prefix `site:`, `repo:` or `code:` when an address could be either. Options: `--level quick|standard|thorough`, `--checks`, `--language`, `--globals`, `--skip`, `--trust`, `--no-tests`, `--no-mutation`, `--xss /path?q=` (sites), `--settle` (milliseconds to let a site's scripts run, default 3000), `--out` (folder for the reports, default `puppy-check`).
+
+Desktop scenario fields and supported actions are documented in [DESKTOP.md](DESKTOP.md). Desktop launches execute local programs and can interact with the user's visible desktop, so `--trust` is mandatory. The runner isolates local app data by default and removes it after a passing run.
 
 It tests what software does, not how it looks: functionality, not appearance or images.
 

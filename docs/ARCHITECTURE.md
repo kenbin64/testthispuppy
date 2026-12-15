@@ -29,6 +29,7 @@ One class per job. `PuppyRun` calls them in order; nothing else knows the order.
 | `LogAnalyzer` | Finds root causes and errors in the app log, and hides secrets |
 | `AiAnalyzer` | Asks Claude to explain failures from the redacted evidence |
 | `Reporter`, `TestResult` | Prints the results and writes the JSON report |
+| `DesktopCheck` and `TestThisPuppy.DesktopRunner` | On Windows, launches a reviewed local desktop scenario and uses native UI Automation to exercise controls and verify visible state |
 
 ## Why a snapshot instead of a rollback
 
@@ -65,3 +66,5 @@ If any step fails, the whole restore rolls back, so the database is never left h
 | demo-app `ApiControllerTest`, `PageControllerTest` | The controllers, with the database mocked, including four regression tests for the bugs the wrong-input checks found |
 
 The regression tests were checked against the original, buggy controller: all of them failed there, and all pass on the fixed one.
+
+The desktop runner is a separate Windows-only path selected with `check desktop <scenario.json> --trust`. It launches only the process named by the reviewed scenario, isolates local app data by default, and closes the process it started. Native window and control behavior is checked through Windows UI Automation. Desktop scenarios do not use the PostgreSQL/browser snapshot workflow and must not claim coverage of pixels, audio, or hardware unless a separate deterministic check measures those outputs.

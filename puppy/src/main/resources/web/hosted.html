@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TestThisPuppy Hosted</title>
+<link rel="stylesheet" href="/hosted.css">
+</head>
+<body>
+<header><h1>TestThisPuppy</h1><p>Hosted dashboard · local runner</p></header>
+<main>
+  <section class="card" id="connect-card">
+    <h2>Connect to your private runner</h2>
+    <p class="hint">The dashboard relays encrypted jobs. Your runner decrypts and executes them on your computer. The hosted service stores only encrypted job details, progress and results.</p>
+    <div class="grid">
+      <div><label for="admin-token">Dashboard access token</label><input id="admin-token" type="password" autocomplete="off"></div>
+      <div><label for="job-key">Shared job key (base64)</label><input id="job-key" type="password" autocomplete="off"></div>
+    </div>
+    <div class="row top-space"><button class="button" id="connect">Connect</button><button class="button secondary hidden" id="disconnect">Disconnect</button><span class="status offline" id="runner-status">Runner offline</span></div>
+    <p class="error" id="connect-error" role="alert"></p>
+    <p class="hint">Use HTTPS when hosted publicly. The job key is kept in this tab's session and is never sent to the service.</p>
+  </section>
+
+  <section id="workspace" class="hidden">
+    <div class="grid">
+      <section class="card">
+        <h2>Start a check</h2>
+        <label for="kind">What do you want to test?</label>
+        <select id="kind"><option value="snippet">Paste code</option><option value="project">Project folder on the runner</option><option value="repository">Git repository</option><option value="site">Website</option></select>
+        <div id="snippet-fields"><label for="language">Language</label><select id="language"><option value="java">Java</option><option value="javascript">JavaScript</option><option value="css">CSS</option></select><label for="code">Code</label><textarea id="code" spellcheck="false" placeholder="Paste code to check"></textarea></div>
+        <div id="project-fields" class="hidden"><label for="project">Folder path on the runner computer</label><input id="project" type="text" placeholder="C:\\code\\my-app"><label class="check"><input id="no-tests" type="checkbox"> Skip the project's unit tests</label><label class="check"><input id="no-mutation" type="checkbox"> Skip “test the tests” (faster)</label></div>
+        <div id="repository-fields" class="hidden"><label for="repository">Git address</label><input id="repository" type="url" placeholder="https://github.com/owner/project"><label class="check"><input id="trust" type="checkbox"> I trust this code: run the repository's own tests</label><p class="hint">Without this, the runner reads the code but does not run the repository's tests.</p></div>
+        <div id="site-fields" class="hidden"><label for="site">Site address</label><input id="site" type="url" placeholder="https://example.com"><p class="hint">The site check is read-only. It does not submit forms.</p></div>
+        <label for="level">Check depth</label><select id="level"><option value="quick">Quick</option><option value="standard" selected>Standard</option><option value="thorough">Thorough</option></select>
+        <div class="row action-space"><button class="button" id="run">Send check to runner</button><span class="hint">The runner must be online.</span></div>
+        <p class="error" id="run-error" role="alert"></p>
+      </section>
+      <section class="card">
+        <div class="row spread"><h2>Recent checks</h2><button class="button secondary" id="refresh">Refresh</button></div>
+        <div class="jobs" id="jobs"><p class="hint">Connect to load checks.</p></div>
+      </section>
+    </div>
+
+    <section class="card" id="detail-card">
+      <h2>Check details</h2><p class="hint" id="detail-empty">Choose a check to see its encrypted progress and report.</p>
+      <div id="detail" class="hidden"><div class="row"><strong id="detail-title"></strong><span class="status queued" id="detail-state"></span></div><p class="hint" id="detail-time"></p><div class="error" id="detail-error"></div>
+        <div id="results" class="result hidden"><h3>Results</h3><div id="result-list"></div><div class="row"><button class="button secondary" id="download-report">Download report JSON</button><span id="exit-code" class="hint"></span></div></div>
+        <h3>Live log</h3><pre id="log">Waiting for runner…</pre>
+      </div>
+    </section>
+  </section>
+</main>
+<script src="/hosted.js" defer></script>
+</body>
+</html>

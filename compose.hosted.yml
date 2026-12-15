@@ -1,0 +1,18 @@
+services:
+  testthispuppy-hosted:
+    build:
+      context: .
+      dockerfile: Dockerfile.hosted
+    restart: unless-stopped
+    environment:
+      TESTTHISPUPPY_HOSTED_ADMIN_TOKEN: ${TESTTHISPUPPY_HOSTED_ADMIN_TOKEN:?Set a dashboard token in the environment}
+      TESTTHISPUPPY_HOSTED_RUNNER_TOKEN: ${TESTTHISPUPPY_HOSTED_RUNNER_TOKEN:?Set a runner token in the environment}
+      TESTTHISPUPPY_HOSTED_DATA_DIR: /data
+      TESTTHISPUPPY_HOSTED_PORT: 8080
+    volumes:
+      - testthispuppy-hosted-data:/data
+    ports:
+      - "127.0.0.1:8080:8080"
+
+volumes:
+  testthispuppy-hosted-data:
