@@ -4,7 +4,7 @@ Written and committed with the answer key (`defects.json`) before any tool was r
 
 ## What is compared
 
-A small Spring Boot shop, `bugzoo/`, with 21 defects planted on purpose in five kinds: behaviour you only see by running the app (9), problems in the code itself (9), weak tests (2), and a vulnerable library (1). Several are in areas TestThisPuppy has no check for (cross-site scripting, vulnerable libraries), so the benchmark can show where it loses.
+A small Spring Boot shop, `bugzoo/`, with 21 defects planted on purpose in five kinds: behaviour you only see by running the app (9), problems in the code itself (9), weak tests (2), and a vulnerable library (1). Several are in areas TestThisPuppy has no check for (cross-site scripting, vulnerable libraries), so the benchmark can show where it loses. (The vulnerable library was later patched in the manifest to clear a Dependabot alert; see the fixture update note in `RESULTS.md`.)
 
 Tools, each in its usual free form, each set up the way its documentation describes:
 

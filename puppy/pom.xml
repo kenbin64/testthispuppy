@@ -14,6 +14,28 @@
 
   <artifactId>puppy</artifactId>
 
+  <dependencyManagement>
+    <dependencies>
+      <!-- Align every Jackson 2.x module (databind, core, annotations and the SDK's datatype/Kotlin modules)
+           on a patched release. This overrides the 2.19.4 Jackson modules the Anthropic SDK brings. -->
+      <dependency>
+        <groupId>com.fasterxml.jackson</groupId>
+        <artifactId>jackson-bom</artifactId>
+        <version>2.21.10</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <!-- jackson-module-kotlin 2.21.10 is built against Kotlin 2.1.21; keep the SDK's Kotlin modules on that line. -->
+      <dependency>
+        <groupId>org.jetbrains.kotlin</groupId>
+        <artifactId>kotlin-bom</artifactId>
+        <version>2.1.21</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
   <dependencies>
     <dependency>
       <groupId>org.postgresql</groupId>
@@ -47,10 +69,9 @@
       <version>7.29.0</version>
     </dependency>
     <dependency>
-      <!-- Reads OSV-Scanner's JSON report (the libraries check). Same version the Anthropic SDK brings. -->
+      <!-- Reads OSV-Scanner's JSON report (the libraries check). Version comes from the Jackson BOM above. -->
       <groupId>com.fasterxml.jackson.core</groupId>
       <artifactId>jackson-databind</artifactId>
-      <version>2.19.4</version>
     </dependency>
     <dependency>
       <groupId>org.slf4j</groupId>

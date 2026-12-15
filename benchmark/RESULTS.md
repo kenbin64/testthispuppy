@@ -2,6 +2,8 @@
 
 Run on 2026-11-18. Method, answer key and TestThisPuppy's settings were committed before any tool ran (commit f6c8f9a). Scores come from `score.py` applying the rules in `METHOD.md`, then a hand audit (`audit.json`) applied the same way to every tool; both numbers are shown. Raw outputs are in `results/raw/`.
 
+**Fixture update, 2026-12-15:** `bugzoo/pom.xml` now declares commons-text 1.15.0 instead of the planted vulnerable 1.9 (CVE-2022-42889), to clear a Dependabot alert. The recorded outputs and scores below come from the original fixture; `defects.json` still has X1 and `score.py` still finds its anchor in the pom comment. Re-running the comparison on the current fixture would not reproduce the library defect X1.
+
 ## Scores
 
 Bug zoo: a small Spring Boot shop with 21 defects planted on purpose: 9 behaviour (seen only by running the app), 9 in the code, 2 weak tests, 1 vulnerable library.
