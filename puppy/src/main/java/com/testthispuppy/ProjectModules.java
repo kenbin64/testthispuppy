@@ -2,7 +2,6 @@ package com.testthispuppy;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -117,18 +116,38 @@ final class ProjectModules {
                 : "Multiple .NET targets found; pass the specific .sln, .slnx or .csproj.");
     }
 
+    static TestResult browserUnit(Module module, Path root, Path out) throws Exception {
+        return switch (module) {
+            case PYTHON -> pythonTests(root, out, pythonCommand(root), usesPytest(root) ? "pytest" : "unittest");
+            case DOTNET -> dotnetTests(root, out, dotnetTarget(root), false);
+            case NODE -> nodeTests(root, out, true);
+            case TYPESCRIPT -> nodeTests(root, out, false);
+            case JAVA -> throw new IllegalArgumentException("Use the Maven suite runner for Java.");
+        };
+    }
+
     private static List<TestResult> dotnet(Path target, Map<String, String> options, Path out) throws Exception {
         Path project = dotnetTarget(target);
         Path root = Files.isDirectory(target) ? target : target.getParent();
         List<TestResult> rows = new ArrayList<>();
-        var build = ModuleProcess.run(root, out, "dotnet-build", List.of("dotnet", "build", project.toString(), "--nologo"));
+        var command = new ArrayList<>(List.of("dotnet", "build", project.toString(), "--nologo"));
+        if (options.containsKey("no-restore")) command.add("--no-restore");
+        var build = ModuleProcess.run(root, out, "dotnet-build", command);
         rows.add(build.result("build", ".NET build"));
         if (!build.ok() || options.containsKey("no-tests")) return rows;
-        var tests = ModuleProcess.run(root, out, "dotnet-test", List.of("dotnet", "test", project.toString(), "--no-build", "--no-restore"));
-        rows.add(tests.ok() && !tests.matches("(?im)^.*(?:Total (?:tests|number of tests)|Passed!|Failed!|Skipped!|Test summary:).*$")
-                ? tests.skipped(".NET test suite", "No test execution summary was reported; the build check is valid, but no tests were verified.")
-                : tests.result("unit", ".NET test suite"));
+        rows.add(dotnetTests(root, out, project, true));
         return rows;
+    }
+
+    private static TestResult dotnetTests(Path root, Path out, Path project, boolean alreadyBuilt)
+            throws IOException, InterruptedException {
+        var command = new ArrayList<>(List.of("dotnet", "test", project.toString(), "--no-restore"));
+        if (alreadyBuilt) command.add("--no-build");
+        var tests = ModuleProcess.run(root, out, "dotnet-test", command);
+        return tests.ok() && (!tests.matches("(?im)^.*(?:Total (?:tests|number of tests)|Passed!|Failed!|Skipped!|Test summary:).*$")
+                || tests.matches("(?im)^.*Total (?:tests|number of tests):? +0(?:\\s|$).*$"))
+                ? tests.skipped(".NET test suite", "No test execution was verified.")
+                : tests.result("unit", ".NET test suite");
     }
 
     private static List<TestResult> python(Path root, Map<String, String> options, Path out) throws Exception {
@@ -147,16 +166,20 @@ final class ProjectModules {
             rows.add(failure("Python tests", "Use --python-runner pytest or --python-runner unittest."));
             return rows;
         }
+        rows.add(pythonTests(root, out, python, runner));
+        return rows;
+    }
+
+    private static TestResult pythonTests(Path root, Path out, String python, String runner)
+            throws IOException, InterruptedException {
         List<String> command = runner.equals("pytest") ? List.of(python, "-B", "-m", "pytest", "-q")
                 : List.of(python, "-B", "-m", "unittest", "discover", "-s", Files.isDirectory(root.resolve("tests")) ? "tests" : ".");
         var tests = ModuleProcess.run(root, out, "python-tests", command);
         if ((runner.equals("pytest") && tests.exit() == 5)
                 || (runner.equals("unittest") && tests.ok() && tests.matches("(?m)^Ran 0 tests?\\b.*$"))) {
-            rows.add(tests.skipped("Python tests (" + runner + ")", "No tests discovered."));
-        } else {
-            rows.add(tests.result("unit", "Python tests (" + runner + ")"));
+            return tests.skipped("Python tests (" + runner + ")", "No tests discovered.");
         }
-        return rows;
+        return tests.result("unit", "Python tests (" + runner + ")");
     }
 
     private static final String PYTHON_SYNTAX = """
@@ -226,8 +249,49 @@ final class ProjectModules {
     private static TestResult nodeTests(Path root, Path out, boolean fallback) throws Exception {
         Path manifest = root.resolve("package.json");
         if (Files.isRegularFile(manifest) && UnitTestCheck.hasRealTestScript(Files.readString(manifest))) {
-            var tests = ModuleProcess.run(root, out, "npm-test", List.of(ModuleProcess.WINDOWS ? "npm.cmd" : "npm", "test"));
-            return tests.result("unit", "npm test");
+            var runtime = ModuleProcess.run(root, out, "node-runtime", List.of("node", "-p", "process.execPath"));
+            if (!runtime.ok()) return runtime.result("unit", "Node.js runtime for npm tests");
+            Path node = Path.of(runtime.output().strip()).toAbsolutePath().normalize();
+            if (!Files.isRegularFile(node) || node.getParent() == null) {
+                return new TestResult("unit", "npm test", false, "The Node.js executable could not be verified.", runtime.millis());
+            }
+            Path bin = node.getParent();
+            Path npmCli = findNpmCli(bin);
+            List<String> args = npmCli == null
+                    ? List.of(ModuleProcess.WINDOWS ? "npm.cmd" : "npm", "--offline", "test")
+                    : List.of(node.toString(), npmCli.toString(), "--offline", "test");
+            var tests = ModuleProcess.run(root, out, "npm-test", args, bin);
+            // A child Windows shell sometimes loses Node's PATH even though the native runner is available.
+            // Only fall back for a plain declared node --test invocation without npm lifecycle hooks.
+            if (ModuleProcess.WINDOWS && !tests.ok()
+                    && tests.output().contains("'node' is not recognized")) {
+                var scripts = JSON.readTree(manifest.toFile()).path("scripts");
+                String declared = scripts.path("test").asText("").strip();
+                if (scripts.path("pretest").asText("").isBlank() && scripts.path("posttest").asText("").isBlank()
+                        && declared.matches("node --test(?: [A-Za-z0-9_./-]+)*")) {
+                    var direct = new ArrayList<String>();
+                    direct.add(node.toString());
+                    direct.add("--test");
+                    String[] parts = declared.split(" ");
+                    boolean local = true;
+                    for (int i = 2; i < parts.length; i++) {
+                        Path item = root.resolve(parts[i]).normalize();
+                        if (parts[i].startsWith("-") || !item.startsWith(root) || !Files.isRegularFile(item)) {
+                            local = false;
+                            break;
+                        }
+                        direct.add(parts[i]);
+                    }
+                    if (local) {
+                        var checked = ModuleProcess.run(root, out, "node-test-direct", direct, bin);
+                        return checked.ok() && checked.matches("(?m)^# tests 0\\s*$")
+                                ? checked.skipped("Node.js tests (direct runner fallback)", "No tests discovered.")
+                                : checked.result("unit", "Node.js tests (direct runner fallback)");
+                    }
+                }
+            }
+            return tests.ok() && tests.matches("(?m)^# tests 0\\s*$")
+                    ? tests.skipped("npm test", "No tests discovered.") : tests.result("unit", "npm test");
         }
         if (!fallback) return new TestResult("skip", "TypeScript tests", true,
                 "No npm test script configured. The compiler check still ran.", 0);
@@ -235,6 +299,16 @@ final class ProjectModules {
         return tests.ok() && tests.matches("(?m)^# tests 0\\s*$")
                 ? tests.skipped("Node.js built-in tests", "No tests discovered.")
                 : tests.result("unit", "Node.js built-in tests");
+    }
+
+    private static Path findNpmCli(Path bin) {
+        // Prefer npm next to the same Node binary, then conventional Linux/node and Windows user installs.
+        List<Path> candidates = new ArrayList<>(List.of(bin.resolve("node_modules/npm/bin/npm-cli.js"),
+                bin.resolve("../lib/node_modules/npm/bin/npm-cli.js")));
+        String appData = System.getenv("APPDATA");
+        if (ModuleProcess.WINDOWS && appData != null && !appData.isBlank())
+            candidates.add(Path.of(appData).resolve("npm/node_modules/npm/bin/npm-cli.js"));
+        return candidates.stream().map(Path::normalize).filter(Files::isRegularFile).findFirst().orElse(null);
     }
 
     private static List<TestResult> typescript(Path root, Map<String, String> options, Path out) throws Exception {

@@ -68,3 +68,8 @@ If any step fails, the whole restore rolls back, so the database is never left h
 The regression tests were checked against the original, buggy controller: all of them failed there, and all pass on the fixed one.
 
 The desktop runner is a separate Windows-only path selected with `check desktop <scenario.json> --trust`. It launches only the process named by the reviewed scenario, isolates local app data by default, and closes the process it started. Native window and control behavior is checked through Windows UI Automation. Desktop scenarios do not use the PostgreSQL/browser snapshot workflow and must not claim coverage of pixels, audio, or hardware unless a separate deterministic check measures those outputs.
+
+
+## Current test orchestration and approval workflow
+
+The local workbench and headless interface now expose individual/all applicable checks, reusable profiles, explicit Node CommonJS cases, Selenium DOM mapping and functional workflows, loopback HTTP API contracts, isolated Docker service virtualization with disposable PostgreSQL, and comparison with a prior passing regression profile. See [Interactive workflow](INTERACTIVE-WORKFLOW.md) and [Headless contract](AI-HEADLESS.md) for supported languages, configurations and limitations. Tests and guarded deterministic repair run in software without AI tokens. AI is optional for direction and interpretation; the human approves the exact listed fixes and signs off on the unchanged rerun. Use canned third-party responses and mock hit counts instead of contacting other APIs.

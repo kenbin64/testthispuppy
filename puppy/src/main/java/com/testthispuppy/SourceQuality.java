@@ -33,16 +33,22 @@ final class SourceQuality {
             "errorprone/AvoidCatchingThrowable", "errorprone/AvoidLosingExceptionInformation",
             "errorprone/UseCorrectExceptionLogging", "errorprone/AvoidDuplicateLiterals");
 
-    private record Finding(String file, int line, String rule, String detail) {
+    record Finding(String file, int line, String rule, String detail) {
     }
 
-    private record Edit(Path path, String file, String before, String after, List<Integer> lines) {
+    record Edit(Path path, String file, String before, String after, List<Integer> lines) {
     }
 
     private SourceQuality() {
     }
 
     static List<TestResult> run(Path target, Path reportDir, boolean apply) throws IOException {
+        return run(target, reportDir, apply, finding -> {}, edit -> {});
+    }
+
+    static List<TestResult> run(Path target, Path reportDir, boolean apply,
+                               java.util.function.Consumer<Finding> issue,
+                               java.util.function.Consumer<Edit> suggestion) throws IOException {
         long start = System.currentTimeMillis();
         target = target.toAbsolutePath().normalize();
         reportDir = reportDir.toAbsolutePath().normalize();
@@ -72,7 +78,9 @@ final class SourceQuality {
             }
         }
         Set<String> failed = javaFindings(root, java, findings);
-        List<Edit> eligible = edits.stream().filter(e -> !failed.contains(e.file())).toList();
+        List<Edit> eligible = edits.stream().filter(e -> !failed.contains(e.file())
+                || (e.lines().size()==1 && findings.stream().anyMatch(f -> f.file().equals(e.file()) && f.rule().equals("VerifiedMissingSemicolon"))
+                    && findings.stream().noneMatch(f -> f.file().equals(e.file()) && Set.of("AnalyzerError","ReadError").contains(f.rule())))).toList();
         List<Edit> applied = new ArrayList<>();
         if (apply) {
             for (Edit edit : eligible) {
@@ -85,6 +93,8 @@ final class SourceQuality {
             }
         }
         findings.sort(Comparator.comparing(Finding::file).thenComparingInt(Finding::line).thenComparing(Finding::rule));
+        findings.forEach(issue);
+        if (!apply) eligible.forEach(suggestion);
         Path report = reportDir.resolve("source-quality.md");
         Files.writeString(report, render(files.size(), findings, apply ? applied : eligible, apply));
         long skipped = findings.stream().filter(f -> f.rule().equals("NotScanned")).count();
@@ -140,6 +150,9 @@ final class SourceQuality {
     private static Edit checkLines(Path path, String file, String original, boolean java, List<Finding> findings) {
         // Text blocks and pre-tokenization Unicode escapes need a semantic formatter. Never edit these files.
         boolean format = java && !original.contains("\"\"\"") && !original.contains("\\" + "u") && !original.startsWith("\ufeff");
+        var proposals = new java.util.HashMap<Integer, SafeJavaRepairs.Proposal>();
+        if (format) for (var proposal : SafeJavaRepairs.propose(original)) proposals.put(proposal.line(), proposal);
+        boolean parserRepair = proposals.values().stream().anyMatch(p -> p.rule().equals("VerifiedMissingSemicolon"));
         var output = new StringBuilder(original.length());
         var changes = new ArrayList<Integer>();
         var lines = LINE.matcher(original);
@@ -162,7 +175,12 @@ final class SourceQuality {
             }
             if (tab) findings.add(new Finding(file, number, "TabIndent", "Review tab indentation against the project convention."));
             if (line.length() > 120) findings.add(new Finding(file, number, "LongLine", "Line exceeds 120 UTF-16 units."));
-            String replacement = format ? " ".repeat(column) + line.substring(endOfIndent, trailing) : line;
+            String replacement = format && !parserRepair ? " ".repeat(column) + line.substring(endOfIndent, trailing) : line;
+            var proposal = proposals.get(number);
+            if (proposal != null) {
+                findings.add(new Finding(file, number, proposal.rule(), proposal.detail()));
+                replacement = proposal.replacement();
+            }
             if (!replacement.equals(line)) changes.add(number);
             output.append(replacement).append(lines.group(2));
         }
@@ -213,6 +231,44 @@ final class SourceQuality {
         }
     }
 
+    record LinePreview(String before, String after) {}
+
+    static java.util.Map<Integer, LinePreview> previewLines(Path root, Edit edit, Set<Integer> selected) throws IOException {
+        unchanged(root, edit);
+        return linePreviews(edit, selected);
+    }
+
+    private static java.util.Map<Integer, LinePreview> linePreviews(Edit edit, Set<Integer> selected) throws IOException {
+        if (selected.isEmpty() || !new HashSet<>(edit.lines()).containsAll(selected)) {
+            throw new IOException("No safe whitespace change for a selected line.");
+        }
+        var before = LINE.matcher(edit.before());
+        var after = LINE.matcher(edit.after());
+        var result = new java.util.HashMap<Integer, LinePreview>();
+        for (int line = 1; before.find() && after.find() && result.size() < selected.size(); line++) {
+            if (selected.contains(line)) result.put(line, new LinePreview(before.group(1), after.group(1)));
+        }
+        if (result.size() != selected.size()) throw new IOException("Could not locate reviewed whitespace.");
+        return result;
+    }
+
+    static void applyLine(Path root, Edit edit, int line) throws IOException {
+        applyLines(root, edit, Set.of(line));
+    }
+
+    static String applyLines(Path root, Edit edit, Set<Integer> selected) throws IOException {
+        var previews = linePreviews(edit, selected);
+        var lines = LINE.matcher(edit.before());
+        var replacement = new StringBuilder(edit.before().length());
+        for (int line = 1; lines.find(); line++) {
+            var preview = previews.get(line);
+            replacement.append(preview == null ? lines.group(1) : preview.after()).append(lines.group(2));
+        }
+        String result = replacement.toString();
+        replace(root, new Edit(edit.path(), edit.file(), edit.before(), result, List.copyOf(selected)));
+        return result;
+    }
+
     private static void replace(Path root, Edit edit) throws IOException {
         Path file = edit.path();
         unchanged(root, edit);
@@ -241,7 +297,9 @@ final class SourceQuality {
                 .append("Other languages get line-style diagnostics here; use the native project module for syntax and behavior.\n\n")
                 .append("Apply only normalizes Java leading tabs at four-column tab stops and removes trailing whitespace ")
                 .append("after successful parsing. Files with text blocks, Unicode escapes or a byte-order mark are left alone. ")
-                .append("No tokens or comments are inserted or removed. This does not prove security or behavior.\n\n## Findings\n\n");
+                .append("It also proposes narrow parsed Java repairs: standalone closing-brace alignment with an unambiguous single-line opener, an explicitly unused ")
+                .append("single-type import, or a redundant top-level semicolon. No unknown or missing tokens are guessed. ")
+                .append("This does not prove security or behavior.\n\n## Findings\n\n");
         if (findings.isEmpty()) report.append("None from the enabled checks.\n");
         for (Finding f : findings) {
             report.append("- ").append(escape(f.file()));

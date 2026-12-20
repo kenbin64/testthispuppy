@@ -19,10 +19,22 @@ final class ModuleProcess {
     }
 
     static Outcome run(Path root, Path out, String name, List<String> args) throws IOException, InterruptedException {
+        return run(root, out, name, args, null);
+    }
+
+    static Outcome run(Path root, Path out, String name, List<String> args, Path prependPath)
+            throws IOException, InterruptedException {
         Path log = out.resolve(name + ".log");
         long start = System.currentTimeMillis();
         ProcessBuilder builder = new ProcessBuilder(args).directory(root.toFile())
                 .redirectErrorStream(true).redirectOutput(log.toFile());
+        if (prependPath != null) {
+            var environment = builder.environment();
+            String nativeKey = WINDOWS ? "Path" : "PATH";
+            String previous = environment.getOrDefault(nativeKey, "");
+            if (WINDOWS) environment.keySet().removeIf(k -> k.equalsIgnoreCase("PATH"));
+            environment.put(nativeKey, prependPath + (previous.isEmpty() ? "" : java.io.File.pathSeparator + previous));
+        }
         builder.environment().put("CI", "true");
         builder.environment().put("DOTNET_CLI_TELEMETRY_OPTOUT", "1");
         builder.environment().put("PYTHONIOENCODING", "utf-8");

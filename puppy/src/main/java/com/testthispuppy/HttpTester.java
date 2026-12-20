@@ -20,7 +20,7 @@ public class HttpTester {
             HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl + test.path()))
                     .timeout(Duration.ofSeconds(10))
                     .header("Content-Type", "application/json")
-                    .method(test.method().toUpperCase(), body)
+                    .method(test.method().toUpperCase(java.util.Locale.ROOT), body)
                     .build();
             HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
             boolean statusOk = response.statusCode() == test.expectedStatus();

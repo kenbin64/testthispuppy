@@ -42,7 +42,7 @@ final class StylelintEngine {
     }
 
     static List<CodeCheck.Issue> run(Path root, List<String> skip, Path log) throws IOException, InterruptedException {
-        boolean windows = System.getProperty("os.name", "").toLowerCase().contains("win");
+        boolean windows = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win");
         install(windows ? "npm.cmd" : "npm", log);
         Path config = TOOL.resolve("stylelint.config.json");
         Files.writeString(config, "{\"extends\": [\"stylelint-config-recommended\"]}\n");

@@ -85,4 +85,14 @@ class WebAppTest {
         }
         assertEquals(List.of("one", "two", "three"), lines);
     }
+    @Test
+    void reusableDirectiveDescribesActualHeadlessProtocolAndHumanReview() throws Exception {
+        String directive = WebApp.aiDirective();
+        assertTrue(directive.contains("ai.cmd"));
+        assertTrue(directive.contains("ai.sh"));
+        assertTrue(directive.contains("behaviorTestsExecuted"));
+        assertTrue(directive.contains("Ambiguous - check code"));
+        assertTrue(directive.contains("human reviews and signs off"));
+        assertTrue(directive.contains("Never assign a PASS or FAIL yourself"));
+    }
 }

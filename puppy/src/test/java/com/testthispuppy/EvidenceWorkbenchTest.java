@@ -88,4 +88,21 @@ class EvidenceWorkbenchTest {
                 .POST(HttpRequest.BodyPublishers.ofString(data)).build();
         return client.send(request, HttpResponse.BodyHandlers.ofString());
     }
+    @Test
+    void reviewRowsRemainSeparateWhenImportedOrSaved(@TempDir Path folder) throws Exception {
+        var store = new EvidenceStore(folder.resolve("evidence-review"));
+        var rows = List.of(new TestResult("unit", "verified", true, "pass", 0),
+                new TestResult("review", "uncertain", true, "ambiguous", 0));
+        Path report = folder.resolve("review-report.json");
+        Reporter.write(rows, report);
+        store.importReport(java.nio.file.Files.readString(report));
+        store.saveReport(rows);
+        var json = new com.fasterxml.jackson.databind.ObjectMapper();
+        for (var entry : store.recent()) {
+            var totals = json.readTree(entry.json());
+            assertEquals(1, totals.path("passed").asInt());
+            assertEquals(0, totals.path("failed").asInt());
+            assertEquals(1, totals.path("review").asInt());
+        }
+    }
 }

@@ -69,4 +69,15 @@ class DummyValuesTest {
         assertFalse(dummy.forInput("text", "product").isBlank());
         assertFalse(dummy.forInput(null, "notes").isBlank(), "a missing type is treated as text");
     }
+    @Test
+    void machineTypeNamesAreIndependentOfTheSystemLocale() {
+        java.util.Locale previous = java.util.Locale.getDefault();
+        try {
+            java.util.Locale.setDefault(java.util.Locale.forLanguageTag("tr-TR"));
+            assertInstanceOf(Integer.class, dummy.forColumn(column("QUANTITY", "INTEGER")));
+            assertTrue(dummy.forInput("EMAIL", "CONTACT").contains("@"));
+        } finally {
+            java.util.Locale.setDefault(previous);
+        }
+    }
 }

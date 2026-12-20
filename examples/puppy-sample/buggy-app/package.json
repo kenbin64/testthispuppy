@@ -1,0 +1,9 @@
+{
+  "name": "testthispuppy-cart-fixture",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node cart.cjs",
+    "test": "node --test"
+  }
+}

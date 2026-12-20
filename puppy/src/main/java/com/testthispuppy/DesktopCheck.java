@@ -22,7 +22,7 @@ public final class DesktopCheck {
 
     public static List<TestResult> run(Path scenario, Map<String, String> options, Path out) {
         List<TestResult> results = new ArrayList<>();
-        if (!System.getProperty("os.name", "").toLowerCase().contains("windows")) {
+        if (!System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("windows")) {
             return List.of(new TestResult("desktop", "Windows UI Automation", false,
                     "The native desktop runner is available only on Windows.", 0));
         }

@@ -21,12 +21,16 @@ public final class InternalDatabase implements AutoCloseable {
     public static InternalDatabase start(Path schemaFile) throws Exception {
         PostgreSQLContainer<?> container = new PostgreSQLContainer<>("postgres:16")
                 .withDatabaseName("puppy_internal").withUsername("puppy").withPassword("puppy");
-        container.start();
-        InternalDatabase database = new InternalDatabase(container);
-        if (schemaFile != null) {
-            database.apply(Files.readString(schemaFile));
+        try {
+            container.start();
+            InternalDatabase database = new InternalDatabase(container);
+            if (schemaFile != null) database.apply(Files.readString(schemaFile));
+            return database;
+        } catch (Exception | Error failure) {
+            try { container.stop(); }
+            catch (Exception | Error cleanupFailure) { failure.addSuppressed(cleanupFailure); }
+            throw failure;
         }
-        return database;
     }
 
     private void apply(String schemaSql) throws Exception {

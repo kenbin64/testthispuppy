@@ -29,21 +29,22 @@ public final class ErrorPageCheck {
             return List.of();
         }
         List<TestResult> results = new ArrayList<>();
-        HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
-        for (String path : probes(config)) {
-            long start = System.currentTimeMillis();
-            try {
-                HttpResponse<String> response = client.send(HttpRequest.newBuilder(URI.create(config.baseUrl() + path))
-                        .header("Accept", "text/html,application/json").timeout(Duration.ofSeconds(10)).GET().build(), HttpResponse.BodyHandlers.ofString());
-                boolean shows = showsStackTrace(response.body());
-                results.add(new TestResult("errors", "error page " + path, !shows,
-                        "status " + response.statusCode() + (shows ? ": the page shows a stack trace (app internals exposed)" : ": no stack trace shown"),
-                        System.currentTimeMillis() - start));
-            } catch (Exception e) {
-                results.add(new TestResult("errors", "error page " + path, false, "request failed: " + e.getMessage(), System.currentTimeMillis() - start));
+        try (HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()) {
+            for (String path : probes(config)) {
+                long start = System.currentTimeMillis();
+                try {
+                    HttpResponse<String> response = client.send(HttpRequest.newBuilder(URI.create(config.baseUrl() + path))
+                            .header("Accept", "text/html,application/json").timeout(Duration.ofSeconds(10)).GET().build(), HttpResponse.BodyHandlers.ofString());
+                    boolean shows = showsStackTrace(response.body());
+                    results.add(new TestResult("errors", "error page " + path, !shows,
+                            "status " + response.statusCode() + (shows ? ": the page shows a stack trace (app internals exposed)" : ": no stack trace shown"),
+                            System.currentTimeMillis() - start));
+                } catch (Exception e) {
+                    results.add(new TestResult("errors", "error page " + path, false, "request failed: " + e.getMessage(), System.currentTimeMillis() - start));
+                }
             }
+            return results;
         }
-        return results;
     }
 
     static List<String> probes(PuppyConfig config) {

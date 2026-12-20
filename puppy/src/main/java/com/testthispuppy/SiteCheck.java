@@ -47,24 +47,25 @@ public final class SiteCheck {
     /** As check; with out set, the site's CSS problems are also written there as css-fixes.md. */
     public static List<TestResult> check(String url, long settleMs, java.nio.file.Path out) {
         List<TestResult> results = new ArrayList<>();
-        HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(Duration.ofSeconds(10)).build();
-        HttpResponse<String> page;
-        long start = System.currentTimeMillis();
-        try {
-            page = client.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(20)).GET().build(), HttpResponse.BodyHandlers.ofString());
-        } catch (Exception e) {
-            results.add(new TestResult("site", "the site answers: " + url, false, "no answer: " + e.getMessage(), System.currentTimeMillis() - start));
+        try (HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(Duration.ofSeconds(10)).build()) {
+            HttpResponse<String> page;
+            long start = System.currentTimeMillis();
+            try {
+                page = client.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(20)).GET().build(), HttpResponse.BodyHandlers.ofString());
+            } catch (Exception e) {
+                results.add(new TestResult("site", "the site answers: " + url, false, "no answer: " + e.getMessage(), System.currentTimeMillis() - start));
+                return results;
+            }
+            long ms = System.currentTimeMillis() - start;
+            results.add(new TestResult("site", "the site answers: " + url, page.statusCode() < 400,
+                    "status " + page.statusCode() + " in " + ms + " ms, " + page.body().length() / 1024 + " KB", ms));
+            results.addAll(headers(page, url));
+            results.addAll(inBrowser(url, settleMs, client, out));
+            java.util.Properties p = new java.util.Properties();
+            p.setProperty("app.baseUrl", origin(url));
+            results.addAll(ErrorPageCheck.check(PuppyConfig.of(p, java.nio.file.Path.of("."))));
             return results;
         }
-        long ms = System.currentTimeMillis() - start;
-        results.add(new TestResult("site", "the site answers: " + url, page.statusCode() < 400,
-                "status " + page.statusCode() + " in " + ms + " ms, " + page.body().length() / 1024 + " KB", ms));
-        results.addAll(headers(page, url));
-        results.addAll(inBrowser(url, settleMs, client, out));
-        java.util.Properties p = new java.util.Properties();
-        p.setProperty("app.baseUrl", origin(url));
-        results.addAll(ErrorPageCheck.check(PuppyConfig.of(p, java.nio.file.Path.of("."))));
-        return results;
     }
 
     /** One line per recommended security header: present, or missing with the reason to add it (never a failure). */

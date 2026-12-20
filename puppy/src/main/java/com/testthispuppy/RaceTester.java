@@ -29,9 +29,9 @@ public final class RaceTester {
         long start = System.currentTimeMillis();
         String name = requests + " " + method + " " + path + " at once";
         TestResult result;
-        try {
+        if (requests <= 0) return new TestResult("race", name, false, "At least one request is required.", 0);
+        try (HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build()) {
             int before = count(connection, table);
-            HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
             CountDownLatch gate = new CountDownLatch(1);
             List<CompletableFuture<Integer>> answers = new ArrayList<>();
             for (int n = 1; n <= requests; n++) {
@@ -65,7 +65,7 @@ public final class RaceTester {
     private static int count(Connection connection, String table) throws SQLException {
         try (Statement statement = connection.createStatement();
              ResultSet result = statement.executeQuery("SELECT count(*) FROM " + Sql.name(table))) {
-            result.next();
+            if (!result.next()) throw new SQLException("Table count returned no row for " + table);
             return result.getInt(1);
         }
     }

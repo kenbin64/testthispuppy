@@ -33,7 +33,7 @@ class ApiControllerTest {
     private static Customer customer(String name) {
         Customer c = new Customer();
         c.setName(name);
-        c.setEmail(name.toLowerCase() + "@example.test");
+        c.setEmail(name.toLowerCase(java.util.Locale.ROOT) + "@example.test");
         return c;
     }
 

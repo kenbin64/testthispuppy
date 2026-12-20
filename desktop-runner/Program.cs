@@ -146,6 +146,9 @@ internal static class Program
                 case "click":
                     Click(window, FindElement(window, step, wait: true), doubleClick: false);
                     break;
+                case "clickat":
+                    ClickAt(window, step.X, step.Y);
+                    break;
                 case "doubleclick":
                     Click(window, FindElement(window, step, wait: true), doubleClick: true);
                     break;
@@ -386,6 +389,46 @@ internal static class Program
         }
     }
 
+    private static void ClickAt(AutomationElement window, double? x, double? y)
+    {
+        if (x is not (> 0 and < 1) || y is not (> 0 and < 1))
+            throw new InvalidDataException("A clickAt action requires fractional x and y inside the target window.");
+
+        var bounds = window.Current.BoundingRectangle;
+        if (bounds.IsEmpty || bounds.Width < 2 || bounds.Height < 2)
+            throw new InvalidOperationException("The target window has no visible bounds.");
+
+        var screen = new NativePoint
+        {
+            X = (int)(bounds.Left + bounds.Width * x.Value),
+            Y = (int)(bounds.Top + bounds.Height * y.Value)
+        };
+        var target = new IntPtr(window.Current.NativeWindowHandle);
+        if (target == IntPtr.Zero)
+            throw new InvalidOperationException("The target window has no native handle.");
+        const uint keepPositionAndSize = 0x0001 | 0x0002;
+        var alreadyTopmost = (GetWindowLong(target, -20) & 0x00000008) != 0;
+        if (!alreadyTopmost && !SetWindowPos(target, new IntPtr(-1), 0, 0, 0, 0, keepPositionAndSize))
+            throw new InvalidOperationException("Windows could not raise the target for the click.");
+        try
+        {
+            SetForegroundWindow(target);
+            if (!SetCursorPos(screen.X, screen.Y))
+                throw new InvalidOperationException("Windows could not position the mouse inside the target window.");
+            Thread.Sleep(120);
+            if (GetAncestor(WindowFromPoint(screen), 2) != target)
+                throw new InvalidOperationException("The target window is covered at the requested click location.");
+            mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);
+            mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
+            Thread.Sleep(120);
+        }
+        finally
+        {
+            if (!alreadyTopmost)
+                SetWindowPos(target, new IntPtr(-2), 0, 0, 0, 0, keepPositionAndSize);
+        }
+    }
+
     private static void DragDrop(AutomationElement window, AutomationElement source, AutomationElement target)
     {
         var windowHandle = new IntPtr(window.Current.NativeWindowHandle);
@@ -516,6 +559,15 @@ internal static class Program
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool ScreenToClient(IntPtr windowHandle, ref NativePoint point);
 
+    [DllImport("user32.dll")]
+    private static extern IntPtr WindowFromPoint(NativePoint point);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetAncestor(IntPtr window, uint flags);
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
+    private static extern int GetWindowLong(IntPtr window, int index);
+
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool SetCursorPos(int x, int y);
 
@@ -562,6 +614,8 @@ internal static class Program
         public bool ContainsName { get; set; }
         public string? Value { get; set; }
         public string? Key { get; set; }
+        public double? X { get; set; }
+        public double? Y { get; set; }
         public string? SourceAutomationId { get; set; }
         public string? TargetAutomationId { get; set; }
         public int TimeoutSeconds { get; set; } = 10;

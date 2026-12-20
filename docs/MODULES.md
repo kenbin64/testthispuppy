@@ -27,3 +27,8 @@ Use `--no-tests` for only the syntax, build, or type-check step. For Java this p
 All modules write `report.html` and `report.json` to `--out` (default `puppy-check`). The new adapters also keep tool logs. A missing tool or failed command does not pass. When supported discovery finds no tests, the report labels that step skipped rather than claiming tests passed. A custom npm test script reports its own exit status; inspect the log for its actual test count. The new adapter commands time out after five minutes.
 
 `--trust` is explicit consent to run the selected local project's tools and tests. A build or test may execute project code, write generated files, or contact dependency feeds. The flag does not sandbox those tools. These modules complement the existing HTTP, browser, PostgreSQL and Windows desktop checks; they do not change those run modes.
+
+
+## Current test orchestration and approval workflow
+
+The local workbench and headless interface now expose individual/all applicable checks, reusable profiles, explicit Node CommonJS cases, Selenium DOM mapping and functional workflows, loopback HTTP API contracts, isolated Docker service virtualization with disposable PostgreSQL, and comparison with a prior passing regression profile. See [Interactive workflow](INTERACTIVE-WORKFLOW.md) and [Headless contract](AI-HEADLESS.md) for supported languages, configurations and limitations. Tests and guarded deterministic repair run in software without AI tokens. AI is optional for direction and interpretation; the human approves the exact listed fixes and signs off on the unchanged rerun. Use canned third-party responses and mock hit counts instead of contacting other APIs.

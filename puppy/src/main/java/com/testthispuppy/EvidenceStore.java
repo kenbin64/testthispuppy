@@ -44,8 +44,9 @@ final class EvidenceStore {
     void saveReport(List<TestResult> rows) throws IOException, SQLException {
         long skipped = rows.stream().filter(r -> r.passed() && r.kind().equals("skip")).count();
         long failed = rows.stream().filter(r -> !r.passed()).count();
-        String totals = JSON.writeValueAsString(java.util.Map.of("passed", rows.size() - failed - skipped,
-                "failed", failed, "skipped", skipped));
+        long review = rows.stream().filter(r -> r.passed() && r.kind().equals("review")).count();
+        String totals = JSON.writeValueAsString(java.util.Map.of("passed", rows.size() - failed - skipped - review,
+                "failed", failed, "skipped", skipped, "review", review));
         save("report", "Test report totals", totals);
     }
 
@@ -67,7 +68,7 @@ final class EvidenceStore {
         } catch (java.time.format.DateTimeParseException e) {
             throw new IllegalArgumentException("Invalid report timestamp.");
         }
-        int passed = 0, failed = 0, skipped = 0;
+        int passed = 0, failed = 0, skipped = 0, review = 0;
         for (var row : report.path("results")) {
             if (!row.isObject() || !row.path("passed").isBoolean() || !row.path("kind").isTextual()
                     || !row.path("name").isTextual() || !row.path("detail").isTextual()) {
@@ -75,7 +76,16 @@ final class EvidenceStore {
             }
             count(row, "millis");
             boolean ok = row.path("passed").booleanValue();
-            String status = !ok ? "fail" : row.path("kind").asText().equals("skip") ? "skip" : "pass";
+            String kind = row.path("kind").asText();
+            String status;
+            if ("review".equals(kind)) {
+                // Reporter deliberately exports review as not passed, with its separate disposition.
+                if (ok || !"review".equals(row.path("status").asText()))
+                    throw new IllegalArgumentException("Inconsistent review row.");
+                status = "review";
+            } else {
+                status = !ok ? "fail" : kind.equals("skip") ? "skip" : "pass";
+            }
             if (row.has("status") && (!row.path("status").isTextual() || !status.equals(row.path("status").asText()))) {
                 throw new IllegalArgumentException("Inconsistent report row.");
             }
@@ -83,14 +93,16 @@ final class EvidenceStore {
                 case "pass" -> passed++;
                 case "fail" -> failed++;
                 case "skip" -> skipped++;
+                case "review" -> review++;
             }
         }
         if (count(report, "passed") != passed || count(report, "failed") != failed
-                || (report.has("skipped") ? count(report, "skipped") : 0) != skipped) {
+                || (report.has("skipped") ? count(report, "skipped") : 0) != skipped
+                || (report.has("review") ? count(report, "review") : 0) != review) {
             throw new IllegalArgumentException("Report totals do not match its rows.");
         }
         save("report", "Imported test report totals", JSON.writeValueAsString(
-                java.util.Map.of("passed", passed, "failed", failed, "skipped", skipped)));
+                java.util.Map.of("passed", passed, "failed", failed, "skipped", skipped, "review", review)));
     }
 
     private static long count(com.fasterxml.jackson.databind.JsonNode node, String key) {

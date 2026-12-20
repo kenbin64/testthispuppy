@@ -39,7 +39,7 @@ public final class MutationCheck {
             return List.of();
         }
         Path project = config.folder().resolve(projectSetting).normalize();
-        String level = config.setting("mutation.level", "standard").trim().toLowerCase();
+        String level = config.setting("mutation.level", "standard").trim().toLowerCase(java.util.Locale.ROOT);
         if (!LEVELS.containsKey(level)) {
             return List.of(new TestResult("mutation", "test the tests", false,
                     "mutation.level must be quick, standard or thorough, not \"" + level + "\"", 0));
@@ -136,6 +136,6 @@ public final class MutationCheck {
     }
 
     private static boolean isWindows() {
-        return System.getProperty("os.name", "").toLowerCase().contains("win");
+        return System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win");
     }
 }

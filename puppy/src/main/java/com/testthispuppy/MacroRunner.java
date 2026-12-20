@@ -73,7 +73,7 @@ public final class MacroRunner {
             List<Map<String, String>> steps = GridFile.read(macroFile);
             for (Map<String, String> row : steps) {
                 number++;
-                String action = row.getOrDefault("action", "").toLowerCase();
+                String action = row.getOrDefault("action", "").toLowerCase(java.util.Locale.ROOT);
                 String target = fill(row.getOrDefault("target", ""), seeded);
                 String value = fill(row.getOrDefault("value", ""), seeded);
                 step = action + (target.isEmpty() ? "" : " " + target) + (value.isEmpty() ? "" : " \"" + value + "\"");
@@ -147,7 +147,7 @@ public final class MacroRunner {
                     statement.setString(i + 1, pairs.get(i)[1]);
                 }
                 try (var rows = statement.executeQuery()) {
-                    rows.next();
+                    if (!rows.next()) throw new java.sql.SQLException("Row count query returned no result.");
                     found = rows.getLong(1);
                 }
             }

@@ -56,6 +56,14 @@ public final class PuppyRun {
             } else if (args.length > 0 && args[0].equals("evidence")) {
                 EvidenceWorkbench.run(java.util.Arrays.copyOfRange(args, 1, args.length));
                 code = 0;
+            } else if (args.length > 0 && args[0].equals("headless-repair-env")) {
+                code = HeadlessRepair.run(System.getenv("TTP_REPAIR_MODE"), System.getenv("TTP_REPAIR_REQUEST"),
+                        System.getenv("TTP_REPAIR_REPORT"), System.getenv("TTP_REPAIR_PROPOSAL"),
+                        System.getenv("TTP_REPAIR_RECEIPT"), System.getenv("TTP_REPAIR_RESULT"));
+            } else if (args.length > 0 && args[0].equals("headless-env")) {
+                code = HeadlessRun.run(System.getenv("TTP_HEADLESS_REQUEST"), System.getenv("TTP_HEADLESS_RESULT"));
+            } else if (args.length == 3 && args[0].equals("headless")) {
+                code = HeadlessRun.run(args[1], args[2]);
             } else if (args.length > 0 && args[0].equals("check-argv")) {
                 code = QuickCheck.run(launcherArgs(System.getenv()));
             } else if (args.length > 0 && args[0].equals("check")) {      // the quick check: check <target> [options]

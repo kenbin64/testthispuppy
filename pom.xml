@@ -16,6 +16,8 @@
   </modules>
 
   <properties>
+    <!-- A launcher can isolate Maven output from IDE incremental compilation. -->
+    <ttp.build.base>target</ttp.build.base>
     <maven.compiler.release>21</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
   </properties>
@@ -26,6 +28,7 @@
          mvn -pl puppy test-compile org.pitest:pitest-maven:mutationCoverage -DexcludedTestClasses=com.testthispuppy.FailurePathsTest
        The report lands in <module>/target/pit-reports/. Settings come from the command line, so none are fixed here. -->
   <build>
+    <directory>${project.basedir}/${ttp.build.base}</directory>
     <pluginManagement>
       <plugins>
         <plugin>

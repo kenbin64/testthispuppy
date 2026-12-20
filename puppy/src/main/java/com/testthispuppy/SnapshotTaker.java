@@ -60,7 +60,7 @@ public final class SnapshotTaker {
         for (String name : names) {
             try (Statement statement = connection.createStatement();
                  ResultSet result = statement.executeQuery("SELECT last_value, is_called FROM " + Sql.name(name))) {
-                result.next();
+                if (!result.next()) throw new SQLException("Sequence snapshot returned no row for " + name);
                 states.put(name, new DatabaseSnapshot.SequenceState(result.getLong(1), result.getBoolean(2)));
             }
         }

@@ -36,7 +36,7 @@ final class EslintEngine {
      */
     static List<CodeCheck.Issue> run(Path root, List<String> skip, List<Path> files, List<String> extraGlobals, Path log)
             throws IOException, InterruptedException {
-        boolean windows = System.getProperty("os.name", "").toLowerCase().contains("win");
+        boolean windows = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win");
         install(windows ? "npm.cmd" : "npm", log);
         List<String> modules = new ArrayList<>();
         Set<String> globals = new java.util.TreeSet<>(extraGlobals);

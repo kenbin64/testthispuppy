@@ -10,7 +10,7 @@ public class DummyValues {
 
     /** A value for a database column, chosen by the column's type and, for text, by its name. */
     public Object forColumn(ColumnInfo column) {
-        String type = column.sqlType().toLowerCase();
+        String type = column.sqlType().toLowerCase(java.util.Locale.ROOT);
         Object value;
         if (type.contains("int")) {
             value = 1 + counter.incrementAndGet() % 9;
@@ -30,7 +30,7 @@ public class DummyValues {
 
     /** A value to type into a form field, chosen by the field's input type and, for text, by its name. */
     public String forInput(String inputType, String fieldName) {
-        String type = inputType == null ? "text" : inputType.toLowerCase();
+        String type = inputType == null ? "text" : inputType.toLowerCase(java.util.Locale.ROOT);
         String value = switch (type) {
             case "email" -> textFor("email");
             case "tel" -> textFor("phone");
@@ -44,12 +44,12 @@ public class DummyValues {
     // Text built from the Latin filler words in filler-words.csv. The counter keeps every value different.
     private String textFor(String name) {
         int n = counter.incrementAndGet();
-        String lower = name.toLowerCase();
+        String lower = name.toLowerCase(java.util.Locale.ROOT);
         String text;
         if (lower.contains("email")) {
             text = FillerWords.word(n) + "." + FillerWords.word(n + 1) + n + "@example.test";
         } else if (lower.contains("phone")) {
-            text = String.format("801-555-%04d", n % 10000);
+            text = String.format(java.util.Locale.ROOT, "801-555-%04d", n % 10000);
         } else if (lower.contains("name")) {
             text = FillerWords.capitalized(n) + " " + FillerWords.capitalized(n + 7) + " " + n;
         } else if (lower.contains("status")) {

@@ -32,7 +32,7 @@ final class LibraryCheck {
         if (mayBuild && java.nio.file.Files.exists(root.resolve("pom.xml"))) {
             Path temp = java.nio.file.Files.createTempDirectory("puppy-pom-");
             try {
-                String mvn = System.getProperty("os.name", "").toLowerCase().contains("win") ? "mvn.cmd" : "mvn";
+                String mvn = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win") ? "mvn.cmd" : "mvn";
                 int exit = new ProcessBuilder(mvn, "-q", "org.apache.maven.plugins:maven-help-plugin:3.5.1:effective-pom",
                         "-Doutput=" + temp.resolve("pom.xml")).directory(root.toFile()).redirectErrorStream(true)
                         .redirectOutput(ProcessBuilder.Redirect.DISCARD).start().waitFor();
@@ -91,7 +91,7 @@ final class LibraryCheck {
     /** The first message line that reports an error or failure, leaving out OSV-Scanner's standing advisory about enrichers. */
     static String complaint(List<String> messages) {
         return messages.stream().map(String::strip)
-                .filter(l -> l.toLowerCase().matches(".*\\b(error|failed|failure|unable|timeout|timed out)\\b.*"))
+                .filter(l -> l.toLowerCase(java.util.Locale.ROOT).matches(".*\\b(error|failed|failure|unable|timeout|timed out)\\b.*"))
                 .filter(l -> !l.contains("may be risky"))
                 .findFirst().orElse(null);
     }

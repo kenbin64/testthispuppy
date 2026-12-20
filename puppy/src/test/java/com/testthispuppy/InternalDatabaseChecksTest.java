@@ -287,4 +287,46 @@ class InternalDatabaseChecksTest {
             saysSaved.stop(0);
         }
     }
+    @Test
+    void seedsATableWhoseColumnsAllHaveDefaults() throws Exception {
+        try (Connection connection = connect(); Statement statement = connection.createStatement()) {
+            statement.execute("CREATE TABLE default_only (id SERIAL PRIMARY KEY)");
+            try {
+                var table = SchemaReader.read(connection, "public").stream()
+                        .filter(t -> t.name().equals("default_only")).findFirst().orElseThrow();
+                var seeded = DatabaseSeeder.seed(connection, List.of(table), 2, new DummyValues());
+                assertEquals(2, seeded.get("default_only").size());
+                assertEquals(2, count("default_only"));
+                assertFalse(seeded.get("default_only").get(0).get("id").equals(seeded.get("default_only").get(1).get("id")));
+            } finally {
+                statement.execute("DROP TABLE default_only");
+            }
+        }
+    }
+    @Test
+    void zeroRequestRaceCannotPassByDoingNothing() throws Exception {
+        try (Connection connection = connect()) {
+            var result = RaceTester.run(connection, "http://127.0.0.1:1", "POST", "/never",
+                    "{}", "customer", 0);
+            assertFalse(result.passed());
+            assertTrue(result.detail().contains("At least one request"));
+        }
+    }
+
+    @Test
+    void failedSchemaInitializationDoesNotLeaveADatabaseContainer(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) throws Exception {
+        var client = org.testcontainers.DockerClientFactory.instance().client();
+        var label = org.testcontainers.DockerClientFactory.TESTCONTAINERS_SESSION_ID_LABEL;
+        var session = org.testcontainers.DockerClientFactory.SESSION_ID;
+        java.util.function.Supplier<java.util.Set<String>> active = () -> client.listContainersCmd().withShowAll(true)
+                .withLabelFilter(java.util.Map.of(label, session)).exec().stream()
+                .filter(c -> c.getImage().contains("postgres:16"))
+                .map(com.github.dockerjava.api.model.Container::getId)
+                .collect(java.util.stream.Collectors.toSet());
+        var before = active.get();
+        java.nio.file.Path schema = folder.resolve("invalid.sql");
+        java.nio.file.Files.writeString(schema, "CREATE TABLE invalid syntax");
+        org.junit.jupiter.api.Assertions.assertThrows(java.sql.SQLException.class, () -> InternalDatabase.start(schema));
+        assertEquals(before, active.get(), "Failed initialization must remove its own disposable database.");
+    }
 }

@@ -78,7 +78,7 @@ public final class ConnectionCheck {
         try (Connection connection = DriverManager.getConnection(config.databaseUrl(), config.databaseUser(), config.databasePassword());
              Statement statement = connection.createStatement();
              ResultSet answer = statement.executeQuery("SELECT 1, version()")) {
-            answer.next();
+            if (!answer.next()) throw new java.sql.SQLException("Database ping returned no row.");
             String version = answer.getString(2).split(",")[0];
             result = new TestResult("network", "ping the database", answer.getInt(1) == 1, "logged in and SELECT 1 answered; " + version, System.currentTimeMillis() - start);
         } catch (Exception e) {
@@ -89,7 +89,7 @@ public final class ConnectionCheck {
 
     private static TestResult route(String host) {
         long start = System.currentTimeMillis();
-        boolean windows = System.getProperty("os.name").toLowerCase().contains("win");
+        boolean windows = System.getProperty("os.name").toLowerCase(java.util.Locale.ROOT).contains("win");
         List<String> command = windows ? List.of("tracert", "-d", "-h", "8", "-w", "500", host)
                 : List.of("traceroute", "-n", "-m", "8", "-w", "1", host);
         String detail;

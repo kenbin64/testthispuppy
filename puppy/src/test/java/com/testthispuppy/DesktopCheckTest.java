@@ -13,7 +13,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 /** The Windows desktop runner's refusals, which must happen before any process is launched. */
 class DesktopCheckTest {
-    private static final boolean WINDOWS = System.getProperty("os.name", "").toLowerCase().contains("windows");
+    private static final boolean WINDOWS = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("windows");
 
     @Test
     void refusesToLaunchWithoutTrust(@TempDir Path out) throws Exception {

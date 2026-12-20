@@ -68,9 +68,9 @@ public final class CodeCheck {
         if (source.isBlank()) {
             return List.of();
         }
-        String level = config.setting("code.level", "standard").trim().toLowerCase();
-        String failOn = config.setting("code.failOn", "high").trim().toLowerCase();
-        String language = config.setting("code.language", "auto").trim().toLowerCase();
+        String level = config.setting("code.level", "standard").trim().toLowerCase(java.util.Locale.ROOT);
+        String failOn = config.setting("code.failOn", "high").trim().toLowerCase(java.util.Locale.ROOT);
+        String language = config.setting("code.language", "auto").trim().toLowerCase(java.util.Locale.ROOT);
         List<String> groups = list(config.setting("code.checks", "structure,bugs,practices,security,libraries,css"));
         String enginesSetting = config.setting("code.engines", "").trim();
         List<String> unknown = groups.stream().filter(g -> !GROUPS.containsKey(g)).toList();
@@ -234,7 +234,7 @@ public final class CodeCheck {
                 }
             }
             for (RuleViolation v : report.getViolations()) {
-                String category = v.getRule().getRuleSetName().toLowerCase().replace(" ", "");
+                String category = v.getRule().getRuleSetName().toLowerCase(java.util.Locale.ROOT).replace(" ", "");
                 String group = GROUPS.entrySet().stream().filter(e -> e.getValue().contains(category)).map(Map.Entry::getKey).findFirst().orElse(category);
                 issues.add(new Issue(group, relative(root, v.getFileId().getAbsolutePath()), v.getBeginLine(), v.getRule().getPriority().getPriority(),
                         v.getRule().getName(), v.getDescription(), firstSentence(v.getRule().getDescription()), v.getRule().getExternalInfoUrl()));
@@ -302,7 +302,7 @@ public final class CodeCheck {
     }
 
     static boolean isGitUrl(String source) {
-        return source.matches("(?i)^(https?://|git@|ssh://).*") || source.toLowerCase().endsWith(".git");
+        return source.matches("(?i)^(https?://|git@|ssh://).*") || source.toLowerCase(java.util.Locale.ROOT).endsWith(".git");
     }
 
     private static boolean gitClone(String url, Path into) throws IOException, InterruptedException {

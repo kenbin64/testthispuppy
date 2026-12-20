@@ -136,7 +136,7 @@ public final class InjectionTester {
             for (String table : found) {
                 try (Statement count = connection.createStatement();
                      ResultSet result = count.executeQuery("SELECT count(*) FROM " + Sql.name(table))) {
-                    result.next();
+                    if (!result.next()) throw new SQLException("Table count returned no row for " + table);
                     counts.put(table, result.getInt(1));
                 }
             }

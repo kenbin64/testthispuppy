@@ -46,15 +46,16 @@ public final class DatabaseSeeder {
                 values.add(dummy.forColumn(column));
             }
         }
-        String sql = "INSERT INTO " + Sql.name(table.name()) + " (" + Sql.names(columns) + ") VALUES ("
-                + Sql.placeholders(columns.size()) + ") RETURNING *";
+        String sql = "INSERT INTO " + Sql.name(table.name()) + (columns.isEmpty()
+                ? " DEFAULT VALUES RETURNING *"
+                : " (" + Sql.names(columns) + ") VALUES (" + Sql.placeholders(columns.size()) + ") RETURNING *");
         Map<String, Object> row = new LinkedHashMap<>();
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             for (int i = 0; i < values.size(); i++) {
                 statement.setObject(i + 1, values.get(i));
             }
             try (ResultSet result = statement.executeQuery()) {
-                result.next();
+                if (!result.next()) throw new SQLException("Insert returned no row for " + table.name());
                 ResultSetMetaData meta = result.getMetaData();
                 for (int i = 1; i <= meta.getColumnCount(); i++) {
                     row.put(meta.getColumnName(i), result.getObject(i));

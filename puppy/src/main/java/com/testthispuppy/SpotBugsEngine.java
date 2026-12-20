@@ -24,7 +24,7 @@ final class SpotBugsEngine {
     }
 
     static List<CodeCheck.Issue> run(Path root, Path log) throws IOException, InterruptedException {
-        String mvn = System.getProperty("os.name", "").toLowerCase().contains("win") ? "mvn.cmd" : "mvn";
+        String mvn = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win") ? "mvn.cmd" : "mvn";
         int got = new ProcessBuilder(mvn, "-q", "dependency:get", "-Dartifact=" + FIND_SEC_BUGS).directory(root.toFile())
                 .redirectErrorStream(true).redirectOutput(log.toFile()).start().waitFor();
         Path jar = Path.of(System.getProperty("user.home"), ".m2", "repository", "com", "h3xstream", "findsecbugs", "findsecbugs-plugin", "1.14.0", "findsecbugs-plugin-1.14.0.jar");
@@ -68,7 +68,7 @@ final class SpotBugsEngine {
             issues.add(new CodeCheck.Issue(groupFor(bug.getAttribute("category")), locate(root, source), at,
                     priorityFor(Integer.parseInt(bug.getAttribute("rank").isEmpty() ? "20" : bug.getAttribute("rank"))),
                     bug.getAttribute("type"), text(bug, "LongMessage"), text(bug, "ShortMessage") + " (SpotBugs)",
-                    "https://spotbugs.readthedocs.io/en/latest/bugDescriptions.html#" + bug.getAttribute("type").toLowerCase().replace('_', '-')));
+                    "https://spotbugs.readthedocs.io/en/latest/bugDescriptions.html#" + bug.getAttribute("type").toLowerCase(java.util.Locale.ROOT).replace('_', '-')));
         }
         return issues;
     }

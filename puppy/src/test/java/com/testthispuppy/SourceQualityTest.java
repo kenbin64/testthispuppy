@@ -26,6 +26,28 @@ class SourceQualityTest {
     }
 
     @Test
+    void previewsSelectedRepairsThenAppliesOnlyThoseLinesUntilSnapshotChanges(@TempDir Path dir) throws Exception {
+        String original = "import java.util.List;\r\nclass Example {\r\n\tint a = 1;  \r\n\tint b = 2;  \r\n    };\r\n";
+        Path file = Files.writeString(dir.resolve("Example.java"), original);
+        var edits = new java.util.ArrayList<SourceQuality.Edit>();
+        SourceQuality.run(file, dir.resolve("report"), false, ignored -> {}, edits::add);
+        var edit = edits.getFirst();
+        var selected = java.util.Set.of(1, 4, 5);
+        var preview = SourceQuality.previewLines(dir, edit, selected);
+        assertEquals("import java.util.List;", preview.get(1).before());
+        assertEquals("// TestThisPuppy: unused import: import java.util.List;", preview.get(1).after());
+        assertEquals("    int b = 2;", preview.get(4).after());
+        assertEquals("}", preview.get(5).after());
+        assertEquals(original, Files.readString(file));
+
+        String revised = SourceQuality.applyLines(dir, edit, selected);
+        assertEquals("// TestThisPuppy: unused import: import java.util.List;\r\nclass Example {\r\n\tint a = 1;  \r\n    int b = 2;\r\n}\r\n", revised);
+        assertEquals(revised, Files.readString(file));
+        assertThrows(java.io.IOException.class, () -> SourceQuality.applyLines(dir, edit, java.util.Set.of(3)));
+        assertEquals(revised, Files.readString(file));
+    }
+
+    @Test
     void preservesTextBlocksAndPythonIndentation(@TempDir Path dir) throws Exception {
         String java = "class Block {\n\tString text = \"\"\"\n\t  hello  \n\t  \"\"\";\n}\n";
         String python = "def f():\n\treturn 'hello'  \n";

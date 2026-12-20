@@ -18,6 +18,8 @@
   <version>1.0.0</version>
 
   <properties>
+    <!-- A launcher can isolate Maven output from IDE incremental compilation. -->
+    <ttp.build.base>target</ttp.build.base>
     <java.version>21</java.version>
   </properties>
 
@@ -47,6 +49,7 @@
   </dependencies>
 
   <build>
+    <directory>${project.basedir}/${ttp.build.base}</directory>
     <plugins>
       <plugin>
         <groupId>org.springframework.boot</groupId>

@@ -22,7 +22,7 @@ final class UnitTestCheck {
     }
 
     static List<TestResult> run(Path root, Path log) throws IOException, InterruptedException {
-        boolean windows = System.getProperty("os.name", "").toLowerCase().contains("win");
+        boolean windows = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win");
         if (Files.exists(root.resolve("pom.xml"))) {
             long start = System.currentTimeMillis();
             int exit = new ProcessBuilder(windows ? "mvn.cmd" : "mvn", "-q", "test", "-Dsurefire.failIfNoSpecifiedTests=false")

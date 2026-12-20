@@ -12,8 +12,8 @@ public class PageScanner {
     public List<FormField> scan(WebDriver driver) {
         List<FormField> fields = new ArrayList<>();
         for (WebElement element : driver.findElements(By.cssSelector("input, select, textarea"))) {
-            String tag = element.getTagName().toLowerCase();
-            String type = tag.equals("input") ? valueOr(element.getAttribute("type"), "text").toLowerCase() : tag;
+            String tag = element.getTagName().toLowerCase(java.util.Locale.ROOT);
+            String type = tag.equals("input") ? valueOr(element.getAttribute("type"), "text").toLowerCase(java.util.Locale.ROOT) : tag;
             String name = element.getAttribute("name");
             boolean fillable = name != null && !name.isBlank()
                     && !List.of("hidden", "submit", "button", "reset", "image").contains(type);

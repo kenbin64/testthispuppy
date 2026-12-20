@@ -7,4 +7,4 @@ for arg do
     n=$((n + 1))
 done
 export TTP_CHECK_ARGC="$n"
-exec mvn -q -f "$here/puppy/pom.xml" exec:java -Dexec.args=check-argv
+exec mvn -q -f "$here/puppy/pom.xml" -Dttp.build.base=target/ttp-check compile exec:java -Dexec.args=check-argv

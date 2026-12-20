@@ -6,6 +6,34 @@
 
 Most tests either mock the database, which tests the mock and not the system, or run against a shared database and leave rows behind. TestThisPuppy tests the real thing: a running application, a real PostgreSQL database and a real browser. Then it leaves no trace.
 
+## Headless testing for local AI coding assistants
+
+Use `ai.cmd REQUEST.json NEW-RESULT.json` on Windows or `sh ai.sh REQUEST.json NEW-RESULT.json` on Linux/macOS. Both paths must be absolute and local. This calls the same deterministic workbench checks without launching the browser or a file picker. The AI reads the structured report and recommends repairs; it never determines the test verdict. Review findings and skipped checks are not passes. The optional ai-repair launcher previews one AI-proposed implementation edit, applies it only after explicit human approval and reruns the exact original request. See the [headless request and result contract, and AI instructions](docs/AI-HEADLESS.md).
+
+
+## Regular testing workflow for developers and AI assistants
+
+Start the local workbench with `web.cmd` or `./web.sh`. Browse to a file or folder (or paste a snippet), select individual test types or **All applicable tests**, set depth/repetitions, and press **TestThisPuppy**. Save/load a local test profile to reuse identical settings. A saved profile never authorizes execution by itself.
+
+| Check | Actual evidence |
+|---|---|
+| Code, quality, Java SAST | Parser/lint and source-level diagnostics; ambiguous findings are review, not a behavioral failure. |
+| Unit and module | Existing native framework/build results; explicit reviewed expected-value/exception cases for Node CommonJS exports. |
+| Selenium DOM map | Read-only inventory of real forms/controls; not a passing behavioral test. |
+| Selenium workflow | Actual local browser actions and explicit DOM/URL/value assertions; evidence screenshots on failure. |
+| Local API contract | Real requests to the owned loopback API; expected status, JSON, headers and text against observed responses. |
+| Isolated integration/service virtualization | Docker loopback-only owned app, request-matched canned third-party responses, exact mock call counts, optional disposable PostgreSQL; unknown mock routes never proxy outward. |
+| Regression | Compare a prior passing run using the same profile, recognized test hashes, plans and comparable verdicts; changed or missing evidence is incomplete. |
+| Mutation, composition, language modules | Use available local tools and configured test frameworks. Unavailable or unconfigured tools report skips rather than pretend to pass. |
+
+The human supplies or approves expectations. AI may draft assertions or propose implementation changes. TestThisPuppy runs the software checks and records pass, fail, skip and review separately. Use **Copy AI directive** to put the operating procedure into AGENTS.md or CLAUDE.md. The same local request can run headlessly using `ai.cmd` / `ai.sh`. Present the actual report and exact proposed repairs; the human can approve individual fixes or all specifically listed fixes. Prefer the token-free deterministic repair queue, then AI/manual implementation edits only where necessary. Re-run the original request without weakening tests; human signs off.
+
+Safe repairs are deliberately narrow: parser-confirmed Java syntax corrections, indentation/whitespace, and proven unused single-type imports or standalone side-effect-free locals (commented and flagged, not deleted). Orphaned functions, dynamic references and ambiguous behavior require review. Use **Take me to code**, the local editor, or the real Node runtime debugger for manual changes. Reports include source paths when known and individual/whole-report clipboard controls; the app does not send the report to a model.
+
+Default to local, isolated tests. Mock other people's APIs rather than contacting them. One genuinely necessary live verification is outside the repeated test suite, limited to a single explicitly human-approved request. Use the Docker capsule to enforce isolation; trusted local project code can otherwise access the network. Never test production data. Dependency advisory lookups and optional AI explanation are separate opt-in online workflows, not part of a zero-network guarantee.
+
+See [interactive workflow](docs/INTERACTIVE-WORKFLOW.md), [headless API and repair contract](docs/AI-HEADLESS.md), [test-first directives](docs/AI-TDD-DIRECTIVES.md), and [workbench scope](docs/WORKBENCH.md).
+
 ## Purpose: Human → AI → Software
 
 AI is good at writing software. It belongs in production only where cognition or judgment is needed, not in place of ordinary repetition, because the same AI task can drift between runs. Software given the same conditions returns the same answer every time.
@@ -135,6 +163,10 @@ On Mac and Linux use `./check.sh` instead of `check.cmd`.
 
 Use `site:`, `repo:` or `code:` to say which kind of address you mean when it is ambiguous. Options: `--level quick|standard|thorough`, `--checks`, `--language`, `--globals`, `--skip`, `--trust`, `--no-tests`, `--no-mutation`, `--xss /path?q=` (sites), `--settle` (milliseconds for site scripts, default 3000), `--out` (report folder, default `puppy-check`).
 
+## Interactive test and fix loop
+
+Launch `web.cmd` or `./web.sh` to choose local source, select checks and repetitions, review results, request guarded fixes, and rerun. See [Interactive workflow](docs/INTERACTIVE-WORKFLOW.md).
+
 ## Deterministic testing workbench
 
 Use source-quality preview and guarded fixes, run API contracts and canned mocks in a loopback-only Docker capsule, or inspect and retain diagnostic evidence in a separate workbench. See [Deterministic testing workbench](docs/WORKBENCH.md).
@@ -217,6 +249,10 @@ TestThisPuppy includes a Windows UI Automation runner for native desktop applica
 C:\projects\testthispuppy\check.cmd desktop C:\path\to\desktop-scenario.json --trust --out C:\path\to\qa-report
 ```
 
+For native toolkits that expose unnamed UI Automation panes, a `clickAt` step takes fractional
+`x` and `y` coordinates between 0 and 1, measured from the target window’s top-left corner.
+The runner checks that the target window owns the point before clicking.
+
 The runner requires Windows, .NET 10 SDK, an interactive desktop session, and a built TestThisPuppy Maven module. It can locate controls by UI Automation name, automation ID, and control type, and exercise click, double-click, invoke, dragDrop, pressKey, and set-value actions. It also verifies windows, text, and process state, and can wait for controls. Temporary app data is isolated by default and removed after a passing run; on failure it can be kept for diagnosis. It closes only the process it started. See [docs/DESKTOP.md](docs/DESKTOP.md) for the scenario format and boundaries: UI Automation checks do not assert pixels, audio quality, external hardware, or every Windows configuration.
 
 ## What it found on its first run
@@ -297,3 +333,8 @@ Dockerfile.hosted, compose.hosted.yml, hosted.*, runner.*   hosted dashboard and
 ## Credit
 
 Concept and direction: Kenneth W. Bingham, rebuilding a test harness he first wrote and used at Axis41, Finicity and InComm. Built with the help of Claude AI under a standing directive to be skeptical, to insist on proof, and to allow no claim that is not demonstrated in tested code. The ideas are the author's; the AI implemented and verified them, it did not originate them.
+
+
+## Latest verification
+
+See [December 20, 2026 verification record](docs/VERIFICATION-2026-12-20.md): 209 native tests passed, 211 counted pass rows, no failures or skips, five static review groups (incomplete; not a blanket pass).

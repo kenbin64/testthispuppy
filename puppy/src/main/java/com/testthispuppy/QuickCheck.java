@@ -149,7 +149,7 @@ public final class QuickCheck {
 
     /** An address ending in .git, or a repository's home on GitHub, GitLab or Bitbucket (owner/name and nothing more). */
     static boolean isRepositoryUrl(String url) {
-        return url.toLowerCase().endsWith(".git")
+        return url.toLowerCase(java.util.Locale.ROOT).endsWith(".git")
                 || url.matches("(?i)^https?://(www\\.)?(github\\.com|gitlab\\.com|bitbucket\\.org)/[\\w.-]+/[\\w.-]+/?$");
     }
 

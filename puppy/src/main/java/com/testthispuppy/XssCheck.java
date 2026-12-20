@@ -32,26 +32,27 @@ public final class XssCheck {
         if (paths.isEmpty() || config.baseUrl() == null) {
             return List.of();
         }
-        HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
-        List<TestResult> results = new ArrayList<>();
-        for (String path : paths) {
-            for (String payload : PAYLOADS) {
-                long start = System.currentTimeMillis();
-                String name = "cross-site scripting: " + path + payload;
-                try {
-                    String url = config.baseUrl() + path + URLEncoder.encode(payload, StandardCharsets.UTF_8);
-                    HttpResponse<String> response = client.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(10)).GET().build(),
-                            HttpResponse.BodyHandlers.ofString());
-                    boolean reflected = reflectsUnescaped(response.body(), payload);
-                    results.add(new TestResult("xss", name, !reflected, reflected
-                            ? "the page sent the HTML back unescaped (status " + response.statusCode() + "): a link could run a script in a visitor's browser"
-                            : "escaped or not echoed (status " + response.statusCode() + ")", System.currentTimeMillis() - start));
-                } catch (Exception e) {
-                    results.add(new TestResult("xss", name, false, "request failed: " + e.getMessage(), System.currentTimeMillis() - start));
+        try (HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()) {
+            List<TestResult> results = new ArrayList<>();
+            for (String path : paths) {
+                for (String payload : PAYLOADS) {
+                    long start = System.currentTimeMillis();
+                    String name = "cross-site scripting: " + path + payload;
+                    try {
+                        String url = config.baseUrl() + path + URLEncoder.encode(payload, StandardCharsets.UTF_8);
+                        HttpResponse<String> response = client.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(10)).GET().build(),
+                                HttpResponse.BodyHandlers.ofString());
+                        boolean reflected = reflectsUnescaped(response.body(), payload);
+                        results.add(new TestResult("xss", name, !reflected, reflected
+                                ? "the page sent the HTML back unescaped (status " + response.statusCode() + "): a link could run a script in a visitor's browser"
+                                : "escaped or not echoed (status " + response.statusCode() + ")", System.currentTimeMillis() - start));
+                    } catch (Exception e) {
+                        results.add(new TestResult("xss", name, false, "request failed: " + e.getMessage(), System.currentTimeMillis() - start));
+                    }
                 }
             }
+            return results;
         }
-        return results;
     }
 
     static boolean reflectsUnescaped(String body, String payload) {
