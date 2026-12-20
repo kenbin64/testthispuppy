@@ -12,39 +12,56 @@ public final class Reporter {
     private Reporter() {
     }
 
+    private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();
+
+    private static boolean skipped(TestResult result) {
+        return result.passed() && "skip".equals(result.kind());
+    }
+
+    private static String status(TestResult result) {
+        return skipped(result) ? "SKIP" : result.passed() ? "PASS" : "FAIL";
+    }
+
     public static void print(List<TestResult> results) {
         System.out.println();
         for (TestResult r : results) {
-            System.out.printf("  %-4s  %-8s %-34s %5d ms  %s%n", r.passed() ? "PASS" : "FAIL", r.kind(), r.name(), r.millis(), r.detail());
+            System.out.printf("  %-4s  %-8s %-34s %5d ms  %s%n", status(r), r.kind(), r.name(), r.millis(), r.detail());
         }
-        long passed = results.stream().filter(TestResult::passed).count();
-        System.out.printf("%n  %d passed, %d failed%n%n", passed, results.size() - passed);
+        long skipped = results.stream().filter(Reporter::skipped).count();
+        long failed = results.stream().filter(r -> !r.passed()).count();
+        System.out.printf("%n  %d passed, %d failed%s%n%n", results.size() - skipped - failed, failed,
+                skipped == 0 ? "" : ", " + skipped + " skipped");
     }
 
     public static void write(List<TestResult> results, Path file) throws IOException {
         String items = results.stream().map(r -> String.format(
-                "    {\"kind\": %s, \"name\": %s, \"passed\": %b, \"millis\": %d, \"detail\": %s}",
-                json(r.kind()), json(r.name()), r.passed(), r.millis(), json(r.detail()))).collect(Collectors.joining(",\n"));
-        long passed = results.stream().filter(TestResult::passed).count();
-        String text = "{\n  \"ranAt\": " + json(LocalDateTime.now().withNano(0).toString()) + ",\n  \"passed\": " + passed
-                + ",\n  \"failed\": " + (results.size() - passed) + ",\n  \"results\": [\n" + items + "\n  ]\n}\n";
+                "    {\"kind\": %s, \"name\": %s, \"passed\": %b, \"status\": %s, \"millis\": %d, \"detail\": %s}",
+                json(r.kind()), json(r.name()), r.passed(), json(status(r).toLowerCase(java.util.Locale.ROOT)),
+                r.millis(), json(r.detail()))).collect(Collectors.joining(",\n"));
+        long skipped = results.stream().filter(Reporter::skipped).count();
+        long failed = results.stream().filter(r -> !r.passed()).count();
+        String text = "{\n  \"ranAt\": " + json(LocalDateTime.now().withNano(0).toString()) + ",\n  \"passed\": "
+                + (results.size() - skipped - failed) + ",\n  \"failed\": " + failed + ",\n  \"skipped\": " + skipped
+                + ",\n  \"results\": [\n" + items + "\n  ]\n}\n";
         Files.writeString(file, text);
     }
 
     /** A self-contained HTML report: totals by kind of test, a failures-only filter, and every result. */
     public static void writeHtml(List<TestResult> results, Path file) throws IOException {
-        long passed = results.stream().filter(TestResult::passed).count();
-        long failed = results.size() - passed;
+        long skipped = results.stream().filter(Reporter::skipped).count();
+        long failed = results.stream().filter(r -> !r.passed()).count();
+        long passed = results.size() - skipped - failed;
         java.util.Map<String, long[]> byKind = new java.util.LinkedHashMap<>();
         for (TestResult r : results) {
-            long[] counts = byKind.computeIfAbsent(r.kind(), k -> new long[2]);
-            counts[r.passed() ? 0 : 1]++;
+            long[] counts = byKind.computeIfAbsent(r.kind(), k -> new long[3]);
+            counts[skipped(r) ? 2 : r.passed() ? 0 : 1]++;
         }
         String kinds = byKind.entrySet().stream().map(e -> "<div class=\"kind\"><b>" + html(e.getKey()) + "</b><span>"
-                + e.getValue()[0] + " passed" + (e.getValue()[1] > 0 ? ", <em>" + e.getValue()[1] + " failed</em>" : "") + "</span></div>")
+                + e.getValue()[0] + " passed" + (e.getValue()[1] > 0 ? ", <em>" + e.getValue()[1] + " failed</em>" : "")
+                + (e.getValue()[2] > 0 ? ", " + e.getValue()[2] + " skipped" : "") + "</span></div>")
                 .collect(Collectors.joining());
-        String rows = results.stream().map(r -> "<tr class=\"" + (r.passed() ? "pass" : "fail") + "\"><td class=\"st\">"
-                + (r.passed() ? "PASS" : "FAIL") + "</td><td>" + html(r.kind()) + "</td><td>" + html(r.name()) + "</td><td class=\"ms\">"
+        String rows = results.stream().map(r -> "<tr class=\"" + status(r).toLowerCase(java.util.Locale.ROOT) + "\"><td class=\"st\">"
+                + status(r) + "</td><td>" + html(r.kind()) + "</td><td>" + html(r.name()) + "</td><td class=\"ms\">"
                 + r.millis() + " ms</td><td>" + html(r.detail()) + "</td></tr>").collect(Collectors.joining("\n"));
         String page = """
                 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -64,15 +81,15 @@ public final class Reporter {
                 .wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:10px}
                 table{border-collapse:collapse;width:100%%;min-width:760px} td{padding:7px 10px;border-top:1px solid var(--line);vertical-align:top}
                 .st{font-weight:700} tr.pass .st{color:var(--ok)} tr.fail .st{color:var(--bad)} .ms{color:var(--mute);white-space:nowrap}
-                body.only-fail tr.pass{display:none}
+                body.only-fail tr.pass,body.only-fail tr.skip{display:none}
                 </style></head><body><main>
                 <h1>TestThisPuppy report</h1><p class="sub">Ran %s. Every row is one step or test, in the order it ran.</p>
-                <div class="totals"><div class="big ok"><b>%d</b>passed</div><div class="big bad"><b>%d</b>failed</div><div class="big"><b>%d</b>in all</div></div>
+                <div class="totals"><div class="big ok"><b>%d</b>passed</div><div class="big bad"><b>%d</b>failed</div><div class="big"><b>%d</b>skipped</div><div class="big"><b>%d</b>in all</div></div>
                 <div class="kinds">%s</div>
                 <label><input type="checkbox" onchange="document.body.classList.toggle('only-fail', this.checked)"> Show only failures</label>
                 <div class="wrap"><table>%s</table></div>
                 </main></body></html>
-                """.formatted(html(LocalDateTime.now().withNano(0).toString().replace('T', ' ')), passed, failed, results.size(), kinds, rows);
+                """.formatted(html(LocalDateTime.now().withNano(0).toString().replace('T', ' ')), passed, failed, skipped, results.size(), kinds, rows);
         Files.writeString(file, page);
     }
 
@@ -81,7 +98,10 @@ public final class Reporter {
     }
 
     private static String json(String text) {
-        String safe = text == null ? "" : text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "");
-        return "\"" + safe + "\"";
+        try {
+            return JSON.writeValueAsString(text == null ? "" : text);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new IllegalStateException("Could not encode report text", e);
+        }
     }
 }

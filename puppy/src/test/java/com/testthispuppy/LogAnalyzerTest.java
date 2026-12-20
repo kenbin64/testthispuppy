@@ -74,4 +74,25 @@ class LogAnalyzerTest {
         assertFalse(prompt.contains("hunter2") || prompt.contains("s3cret"), "nothing secret reaches the AI");
         assertTrue(prompt.contains("not enough to tell"), "it asks the AI to say so instead of guessing");
     }
+    @Test
+    void recognizesPythonNodeAndSimpleDotnetTraces() {
+        String log = """
+                Traceback (most recent call last):
+                  File "app.py", line 9, in run
+                    raise ValueError("bad test input")
+                ValueError: bad test input
+
+                Error: worker failed
+                    at task (app.js:5:2)
+
+                Unhandled exception. System.InvalidOperationException: invalid fixture
+                    at Fixture.Run() in Program.cs:line 12
+                """;
+        var findings = LogAnalyzer.analyze(log, List.of()).findings();
+        assertEquals(3, findings.size());
+        assertEquals("ValueError: bad test input", findings.get(0).rootCause());
+        assertTrue(findings.get(0).where().contains("app.py"));
+        assertEquals("Error: worker failed", findings.get(1).rootCause());
+        assertEquals("System.InvalidOperationException: invalid fixture", findings.get(2).rootCause());
+    }
 }

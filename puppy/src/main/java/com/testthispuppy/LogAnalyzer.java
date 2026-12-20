@@ -12,7 +12,8 @@ import java.util.regex.Pattern;
  * It also hides secrets, so the summary is safe to show or to hand to an AI.
  */
 public final class LogAnalyzer {
-    private static final Pattern EXCEPTION_LINE = Pattern.compile("^(Caused by: )?([\\w$.]+(Exception|Error|Throwable))(: .*)?$");
+    private static final Pattern EXCEPTION_LINE = Pattern.compile("^(Caused by: )?([\\w$.]*(Exception|Error|Throwable))(: .*)?$");
+    private static final Pattern PYTHON_FRAME = Pattern.compile("^\\s+File \".+\", line \\d+.*$");
     private static final Pattern FRAME_LINE = Pattern.compile("^\\s+at\\s.+");
     private static final Pattern ERROR_LINE = Pattern.compile("^.*\\bERROR\\b.*$");
 
@@ -45,11 +46,26 @@ public final class LogAnalyzer {
         int i = 0;
         while (i < lines.size()) {
             String line = lines.get(i);
-            var exception = EXCEPTION_LINE.matcher(line.trim());
+            if (line.trim().equals("Traceback (most recent call last):")) {
+                int end = i + 1;
+                String where = "";
+                while (end < lines.size() && !lines.get(end).isBlank()
+                        && Character.isWhitespace(lines.get(end).charAt(0))) {
+                    if (PYTHON_FRAME.matcher(lines.get(end)).matches()) where = lines.get(end).trim();
+                    end++;
+                }
+                if (!where.isBlank() && end < lines.size() && EXCEPTION_LINE.matcher(lines.get(end).trim()).matches()) {
+                    addFinding(byRoot, lines.get(end).trim(), "Python traceback", where);
+                    i = end + 1;
+                    continue;
+                }
+            }
+            String headlineText = line.trim().replaceFirst("^Unhandled exception\\.\\s+", "");
+            var exception = EXCEPTION_LINE.matcher(headlineText);
             boolean startsTrace = exception.matches() && exception.group(1) == null
                     && i + 1 < lines.size() && FRAME_LINE.matcher(lines.get(i + 1)).matches();
             if (startsTrace) {
-                String headline = line.trim();
+                String headline = headlineText;
                 String root = headline;
                 String where = lines.get(i + 1).trim();
                 i++;
@@ -62,8 +78,7 @@ public final class LogAnalyzer {
                     }
                     i++;
                 }
-                Finding seen = byRoot.get(root);
-                byRoot.put(root, new Finding(root, headline, where, seen == null ? 1 : seen.count() + 1));
+                addFinding(byRoot, root, headline, where);
             } else {
                 if (ERROR_LINE.matcher(line).matches() && errors.size() < 50) {
                     errors.add(line.trim());
@@ -72,6 +87,11 @@ public final class LogAnalyzer {
             }
         }
         return new Summary(new ArrayList<>(byRoot.values()), errors);
+    }
+
+    private static void addFinding(Map<String, Finding> findings, String root, String headline, String where) {
+        Finding seen = findings.get(root);
+        findings.put(root, new Finding(root, headline, where, seen == null ? 1 : seen.count() + 1));
     }
 
     /** Hides the given secrets, and anything that looks like a password, token or API key. */

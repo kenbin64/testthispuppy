@@ -1,0 +1,67 @@
+{
+  "mocks": [
+    {
+      "method": "GET",
+      "path": "/rates",
+      "status": 200,
+      "json": {
+        "fee": 3,
+        "currency": "USD"
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "Owned API reads canned partner rate",
+      "method": "GET",
+      "path": "/api/rates",
+      "expect": {
+        "status": 200,
+        "json": {
+          "fee": 3,
+          "currency": "USD"
+        },
+        "headerContains": {
+          "Content-Type": "application/json"
+        }
+      }
+    },
+    {
+      "name": "Owned form accepts a name",
+      "method": "POST",
+      "path": "/api/orders",
+      "headers": {
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      "body": "name=Demo",
+      "expect": {
+        "status": 201,
+        "json": {
+          "accepted": true
+        }
+      }
+    },
+    {
+      "name": "Owned form rejects an empty name",
+      "method": "POST",
+      "path": "/api/orders",
+      "headers": {
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      "body": "name=",
+      "expect": {
+        "status": 400,
+        "json": {
+          "error": "Name required"
+        }
+      }
+    }
+  ],
+  "mockHits": [
+    {
+      "method": "GET",
+      "path": "/rates",
+      "count": 1
+    }
+  ]
+}

@@ -32,6 +32,11 @@ final class UnitTestCheck {
                 results.add(new TestResult("unit", "unit tests", exit == 0, exit == 0 ? "the build passed but no test reports were written (no tests?)"
                         : "the build failed before tests ran (exit " + exit + "); see " + log.getFileName(), System.currentTimeMillis() - start));
             }
+            if (exit != 0 && results.stream().allMatch(TestResult::passed)) {
+                results.add(new TestResult("unit", "Maven test command", false,
+                        "Maven exited " + exit + "; previous passing reports cannot override it. See " + log.getFileName(),
+                        System.currentTimeMillis() - start));
+            }
             return results;
         }
         if (Files.exists(root.resolve("package.json")) && hasRealTestScript(Files.readString(root.resolve("package.json")))) {

@@ -22,6 +22,17 @@ public final class PuppyRun {
     private PuppyRun() {
     }
 
+    static String[] launcherArgs(Map<String, String> environment) {
+        int count = Integer.parseInt(environment.getOrDefault("TTP_CHECK_ARGC", "0"));
+        if (count < 0 || count > 256) throw new IllegalArgumentException("Invalid launcher argument count.");
+        String[] argv = new String[count];
+        for (int i = 0; i < count; i++) {
+            argv[i] = environment.get("TTP_CHECK_ARG_" + i);
+            if (argv[i] == null) throw new IllegalArgumentException("Missing launcher argument " + i + ".");
+        }
+        return argv;
+    }
+
     /**
      * Always ends the process: 0 when everything passed, 1 when a test failed, 2 when the run itself crashed.
      * (Selenium and Testcontainers leave background threads running, so without an explicit exit a crash
@@ -42,6 +53,11 @@ public final class PuppyRun {
             } else if (args.length > 0 && args[0].equals("hosted-secret")) {
                 System.out.println(HostedRunner.newSecret());
                 code = 0;
+            } else if (args.length > 0 && args[0].equals("evidence")) {
+                EvidenceWorkbench.run(java.util.Arrays.copyOfRange(args, 1, args.length));
+                code = 0;
+            } else if (args.length > 0 && args[0].equals("check-argv")) {
+                code = QuickCheck.run(launcherArgs(System.getenv()));
             } else if (args.length > 0 && args[0].equals("check")) {      // the quick check: check <target> [options]
                 code = QuickCheck.run(java.util.Arrays.copyOfRange(args, 1, args.length));
             } else {

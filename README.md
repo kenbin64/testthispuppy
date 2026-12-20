@@ -135,6 +135,14 @@ On Mac and Linux use `./check.sh` instead of `check.cmd`.
 
 Use `site:`, `repo:` or `code:` to say which kind of address you mean when it is ambiguous. Options: `--level quick|standard|thorough`, `--checks`, `--language`, `--globals`, `--skip`, `--trust`, `--no-tests`, `--no-mutation`, `--xss /path?q=` (sites), `--settle` (milliseconds for site scripts, default 3000), `--out` (report folder, default `puppy-check`).
 
+## Deterministic testing workbench
+
+Use source-quality preview and guarded fixes, run API contracts and canned mocks in a loopback-only Docker capsule, or inspect and retain diagnostic evidence in a separate workbench. See [Deterministic testing workbench](docs/WORKBENCH.md).
+
+## Programming modules
+
+Run `check.cmd module <language> <local-project> --trust` (or `./check.sh`). The initial modules are Java/Maven, .NET/C#, Python, Node.js, and TypeScript. Each uses the project's local toolchain and writes the normal TestThisPuppy reports. See [Programming modules](docs/MODULES.md) for commands and prerequisites.
+
 ## Full run
 
 Internal mode (no database or app needs to be running):

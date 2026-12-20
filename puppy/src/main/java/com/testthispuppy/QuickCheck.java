@@ -39,8 +39,60 @@ public final class QuickCheck {
     /** Runs the check and returns the process exit code: 0 all passed, 1 something failed. */
     public static int run(String[] args) throws Exception {
         if (args.length == 0) {
-            System.out.println("usage: check <snippet file | - | project folder | Git URL | site URL> [options] | check desktop <scenario.json> --trust");
+            System.out.println("usage: check <snippet file | - | project folder | Git URL | site URL> [options] | check desktop <scenario.json> --trust | check module <language> <project> --trust");
             return 2;
+        }
+        if (args[0].equalsIgnoreCase("plan-tests") || args[0].equalsIgnoreCase("generate-tests")) {
+            boolean generate = args[0].equalsIgnoreCase("generate-tests");
+            if (args.length < 2 || args[1].startsWith("--")) {
+                System.out.println("usage: check plan-tests <source.py> | check generate-tests <approved-plan.json> [--out folder]");
+                return 2;
+            }
+            Map<String, String> testOptions = options(args);
+            Path out = Path.of(testOptions.getOrDefault("out", "puppy-check")).toAbsolutePath().normalize();
+            Path input = Path.of(args[1]).toAbsolutePath().normalize();
+            Files.createDirectories(out);
+            List<TestResult> rows = generate ? SourceTestPlanner.generate(input, out) : SourceTestPlanner.run(input, out);
+            Reporter.print(rows);
+            Reporter.write(rows, out.resolve("report.json"));
+            Reporter.writeHtml(rows, out.resolve("report.html"));
+            return rows.stream().allMatch(TestResult::passed) ? 0 : 1;
+        }
+        if (args[0].equalsIgnoreCase("quality")) {
+            if (args.length < 2 || args[1].startsWith("--")) {
+                System.out.println("usage: check quality <local-source-file-or-folder> [--apply] [--out folder]");
+                return 2;
+            }
+            Map<String, String> qualityOptions = options(args);
+            Path out = Path.of(qualityOptions.getOrDefault("out", "puppy-check")).toAbsolutePath().normalize();
+            Files.createDirectories(out);
+            List<TestResult> rows = SourceQuality.run(Path.of(args[1]).toAbsolutePath().normalize(), out,
+                    "true".equalsIgnoreCase(qualityOptions.get("apply")));
+            Reporter.print(rows);
+            Reporter.write(rows, out.resolve("report.json"));
+            Reporter.writeHtml(rows, out.resolve("report.html"));
+            System.out.println("  report: " + out.resolve("source-quality.md"));
+            return rows.stream().allMatch(TestResult::passed) ? 0 : 1;
+        }
+        if (args[0].equalsIgnoreCase("evidence")) {
+            EvidenceWorkbench.run(java.util.Arrays.copyOfRange(args, 1, args.length));
+            return 0;
+        }
+        if (args[0].equalsIgnoreCase("module")) {
+            if (args.length < 3 || args[1].startsWith("--") || args[2].startsWith("--")) {
+                System.out.println("usage: check module <java|dotnet|python|node|typescript|auto> <local-project> --trust [--out folder]");
+                return 2;
+            }
+            Map<String, String> moduleOptions = options(args);
+            Path moduleOut = Path.of(moduleOptions.getOrDefault("out", "puppy-check")).toAbsolutePath().normalize();
+            Files.createDirectories(moduleOut);
+            List<TestResult> moduleResults = ProjectModules.run(args[1], Path.of(args[2]).toAbsolutePath().normalize(),
+                    moduleOptions, moduleOut);
+            Reporter.print(moduleResults);
+            Reporter.write(moduleResults, moduleOut.resolve("report.json"));
+            Reporter.writeHtml(moduleResults, moduleOut.resolve("report.html"));
+            System.out.println("  report: " + moduleOut.resolve("report.html"));
+            return moduleResults.stream().allMatch(TestResult::passed) ? 0 : 1;
         }
         if (args[0].equalsIgnoreCase("desktop")) {
             if (args.length < 2) {
@@ -170,7 +222,7 @@ public final class QuickCheck {
     }
 
     /** A project folder: its code and libraries, then (when it may be run) its unit tests and test the tests. */
-    private static List<TestResult> project(Path root, Map<String, String> options, Path out, boolean mayRun) throws Exception {
+    static List<TestResult> project(Path root, Map<String, String> options, Path out, boolean mayRun) throws Exception {
         Properties p = codeSettings(root.toString(), options);
         if (!mayRun) {
             p.setProperty("code.build", "off");      // code that may not be run is not built either (SpotBugs, Maven)

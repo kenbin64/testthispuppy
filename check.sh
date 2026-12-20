@@ -1,8 +1,10 @@
 #!/bin/sh
-# TestThisPuppy quick check. Point it at a snippet file, "-" (code from a pipe), a project folder, a Git URL or a site.
-#   ./check.sh https://example.com
-#   ./check.sh ~/code/my-app --level quick
-#   cat Snippet.java | ./check.sh -
-# Results go to ./puppy-check/ (report.html, report.json, code-fixes.md). Build once first: mvn -q install -DskipTests
+# Preserve each argument, including paths with spaces, through Maven exec:java.
 here="$(cd "$(dirname "$0")" && pwd)"
-exec mvn -q -f "$here/puppy/pom.xml" exec:java -Dexec.args="check $*"
+n=0
+for arg do
+    export "TTP_CHECK_ARG_$n=$arg"
+    n=$((n + 1))
+done
+export TTP_CHECK_ARGC="$n"
+exec mvn -q -f "$here/puppy/pom.xml" exec:java -Dexec.args=check-argv
