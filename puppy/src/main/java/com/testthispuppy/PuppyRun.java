@@ -60,6 +60,9 @@ public final class PuppyRun {
                 code = HeadlessRepair.run(System.getenv("TTP_REPAIR_MODE"), System.getenv("TTP_REPAIR_REQUEST"),
                         System.getenv("TTP_REPAIR_REPORT"), System.getenv("TTP_REPAIR_PROPOSAL"),
                         System.getenv("TTP_REPAIR_RECEIPT"), System.getenv("TTP_REPAIR_RESULT"));
+            } else if (args.length > 0 && args[0].equals("ticket-log-env")) {
+                TicketLogAnalysis.main(new String[0]);
+                code = 0;
             } else if (args.length > 0 && args[0].equals("headless-env")) {
                 code = HeadlessRun.run(System.getenv("TTP_HEADLESS_REQUEST"), System.getenv("TTP_HEADLESS_RESULT"));
             } else if (args.length == 3 && args[0].equals("headless")) {

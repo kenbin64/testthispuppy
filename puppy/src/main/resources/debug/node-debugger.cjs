@@ -116,6 +116,7 @@ function connect(url) {
 }
 try {
   if(!["script","test"].includes(mode)||!Number.isInteger(line)||line<1||!withinRoot(fs.realpathSync(source))) throw new Error("Invalid debug target");
+  if(/\.(ts|mts|cts)$/i.test(source) && (mode!=="script" || process.features?.typescript!=="strip")) throw new Error("TypeScript debugger needs Node with actual erasable type stripping enabled; JSX, TSX and transformed source maps are not supported");
   const args=["--inspect-brk=127.0.0.1:0"];
   if(mode==="test") args.push("--test","--test-isolation=none");
   else args.push(source);

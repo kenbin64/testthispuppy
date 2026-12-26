@@ -17,7 +17,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
-/** Session for an explicitly selected, trusted local Node.js project. Never executes shell commands. */
+/** Session for explicitly selected, trusted local code. Native adapters use one structured debugger protocol. */
 final class WebDebugSession implements AutoCloseable {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Set<String> TERMINAL = Set.of("finished", "stopped", "error");
@@ -44,22 +44,45 @@ final class WebDebugSession implements AutoCloseable {
         root = root.toRealPath();
         source = source.toRealPath();
         String filename = source.getFileName().toString().toLowerCase(Locale.ROOT);
-        if (!Files.isDirectory(root) || !Files.isRegularFile(source) || !source.startsWith(root)
-                || !(filename.endsWith(".js") || filename.endsWith(".mjs") || filename.endsWith(".cjs"))) {
-            throw new IOException("Select a JavaScript file inside the trusted project.");
+        if (!Files.isDirectory(root) || !Files.isRegularFile(source) || !source.startsWith(root)) {
+            throw new IOException("Select a saved source file inside the trusted project.");
         }
         if (line < 1 || line > 1_000_000 || !Set.of("script", "test").contains(mode)) {
             throw new IOException("Invalid breakpoint or debug mode.");
         }
-        Path helper = Files.createTempFile("ttp-node-debugger-", ".cjs");
-        try (InputStream bundled = WebDebugSession.class.getResourceAsStream("/debug/node-debugger.cjs")) {
-            if (bundled == null) throw new IOException("Node debugger helper is not installed.");
+        String resource, suffix, label;
+        List<String> invocation;
+        if (filename.endsWith(".js") || filename.endsWith(".mjs") || filename.endsWith(".cjs")) {
+            resource = "node-debugger.cjs"; suffix = ".cjs"; label = "Node Inspector";
+            invocation = List.of("node");
+        } else if (filename.endsWith(".ts") || filename.endsWith(".mts") || filename.endsWith(".cts")) {
+            if (!mode.equals("script")) throw new IOException("TypeScript debugging currently supports Node erasable-types script mode only.");
+            resource = "node-debugger.cjs"; suffix = ".cjs"; label = "Node Inspector (erasable TypeScript)";
+            invocation = List.of("node");
+        } else if (filename.endsWith(".py")) {
+            resource = "python-debugger.py"; suffix = ".py"; label = "Python bdb";
+            invocation = List.of("python", "-I");
+        } else if (filename.endsWith(".cs")) {
+            if (!mode.equals("script")) throw new IOException("C# debugging currently supports an unambiguous prebuilt runnable Debug project, not native test runners.");
+            resource = "dotnet-debugger.cjs"; suffix = ".cjs"; label = "Samsung NetCoreDbg";
+            invocation = List.of("node");
+        } else if (filename.endsWith(".java")) {
+            if (!mode.equals("script")) throw new IOException("Java debugging currently supports a standalone source main only, not JUnit/Maven/Gradle test sessions.");
+            resource = "JavaDebuggerAdapter.java"; suffix = ".java"; label = "Java JDI";
+            String executable = System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("win") ? "java.exe" : "java";
+            invocation = List.of(Path.of(System.getProperty("java.home"), "bin", executable).toString(), "--add-modules", "jdk.jdi");
+        } else {
+            throw new IOException("Runtime debugger is available for JavaScript, erasable TypeScript, Python, standalone Java and prebuilt C# Debug projects. Other languages require a compatible adapter.");
+        }
+        Path helper = Files.createTempFile("ttp-debugger-", suffix);
+        try (InputStream bundled = WebDebugSession.class.getResourceAsStream("/debug/" + resource)) {
+            if (bundled == null) throw new IOException(label + " debugger helper is not installed.");
             Files.copy(bundled, helper, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            ProcessBuilder builder = new ProcessBuilder(List.of("node", helper.toString(), root.toString(),
-                    source.toString(), Integer.toString(line), mode));
+            var command = new java.util.ArrayList<>(invocation);
+            command.addAll(List.of(helper.toString(), root.toString(), source.toString(), Integer.toString(line), mode));
+            ProcessBuilder builder = new ProcessBuilder(command);
             builder.directory(root.toFile());
-            builder.environment().remove("NODE_OPTIONS");
-            builder.environment().remove("NODE_PATH");
+            for (String key : List.of("NODE_OPTIONS","NODE_PATH","PYTHONPATH","PYTHONHOME","JAVA_TOOL_OPTIONS","JDK_JAVA_OPTIONS","_JAVA_OPTIONS","CLASSPATH")) builder.environment().remove(key);
             builder.redirectErrorStream(true);
             process = builder.start();
         } catch (IOException ex) {
@@ -68,10 +91,10 @@ final class WebDebugSession implements AutoCloseable {
         }
         Process running = process;
         commands = new BufferedWriter(new OutputStreamWriter(running.getOutputStream(), StandardCharsets.UTF_8));
-        current = blank("starting", "Connecting to Node Inspector");
+        current = blank("starting", "Connecting to " + label);
         current.put("source", source.toString());
         current.put("line", line);
-        Thread reader = new Thread(() -> collect(running, helper), "ttp-node-debugger");
+        Thread reader = new Thread(() -> collect(running, helper), "ttp-runtime-debugger");
         reader.setDaemon(true);
         reader.start();
         return state();

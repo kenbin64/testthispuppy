@@ -11,6 +11,15 @@ Most tests either mock the database, which tests the mock and not the system, or
 Use `ai.cmd REQUEST.json NEW-RESULT.json` on Windows or `sh ai.sh REQUEST.json NEW-RESULT.json` on Linux/macOS. Both paths must be absolute and local. This calls the same deterministic workbench checks without launching the browser or a file picker. The AI reads the structured report and recommends repairs; it never determines the test verdict. Review findings and skipped checks are not passes. The optional ai-repair launcher previews one AI-proposed implementation edit, applies it only after explicit human approval and reruns the exact original request. See the [headless request and result contract, and AI instructions](docs/AI-HEADLESS.md).
 
 
+## Expanded local workflows
+
+- [Issue-tracker workflow](docs/ISSUE-TRACKERS.md): import reviewed ticket data, reproduce an explicit failure locally, analyze redacted logs and stack traces, export a proposed issue, and submit a reviewed exact request only after human authorization. Jira, GitHub and Azure DevOps HTTP contracts were exercised against local mock services, not live accounts.
+- Native debugger: Node JavaScript, Python, Java JDI standalone mains, supported TypeScript scripts, and reviewed prebuilt .NET Debug console programs through the optional NetCoreDbg adapter. Step, inspect values, set breakpoints and review evidence. Framework-specific browser source-map and .NET test-runner debugging are not implied.
+- [Version-aware native test and lint tooling](tooling/README.md): detect declared, locked and installed versions; use compatible configured project-native runners. Exact optional lint downloads are approved and cached locally, never upgraded automatically.
+- [Browser style inspector](style-inspector/README.md): inspect and preview CSS in a Selenium-controlled browser, then apply only an explicitly approved source override and verify it in a fresh browser.
+- The local workbench includes individual result status indicators and a puppy reaction (with optional audio); review/skip are not passing tests.
+
+Release self-check: 218 native checks passed, none failed; five separate static review groups remain. The crypto-key rule match in HostedRunner is a runtime-supplied key, not a hard-coded key. Static findings are review, not a passed behavioral test.
 ## Regular testing workflow for developers and AI assistants
 
 Start the local workbench with `web.cmd` or `./web.sh`. Browse to a file or folder (or paste a snippet), select individual test types or **All applicable tests**, set depth/repetitions, and press **TestThisPuppy**. Save/load a local test profile to reuse identical settings. A saved profile never authorizes execution by itself.
