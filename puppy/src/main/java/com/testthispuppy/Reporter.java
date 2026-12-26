@@ -14,8 +14,9 @@ public final class Reporter {
 
     private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();
 
-    private static boolean skipped(TestResult result) {
-        return result.passed() && "skip".equals(result.kind());
+    static boolean skipped(TestResult result) {
+        return result.passed() && ("skip".equals(result.kind()) || (!"review".equals(result.kind()) &&
+                java.util.Set.of(ExecutionEvidence.VerificationStatus.UNVERIFIED, ExecutionEvidence.VerificationStatus.INCOMPLETE).contains(result.executionEvidence().verificationStatus())));
     }
 
     private static boolean review(TestResult result) { return result.passed() && "review".equals(result.kind()); }
@@ -50,8 +51,9 @@ public final class Reporter {
         var evidence = webRows.stream().filter(Reporter::verdict).toList();
         for (int i = 0; i < results.size(); i++) {
             TestResult row = results.get(i);
-            var out = array.addObject().put("kind", row.kind()).put("name", row.name()).put("passed", row.passed() && !review(row))
+            var out = array.addObject().put("kind", row.kind()).put("name", row.name()).put("passed", row.passed() && !review(row) && !skipped(row))
                     .put("status", status(row).toLowerCase(java.util.Locale.ROOT)).put("millis", row.millis()).put("detail", row.detail());
+            out.set("executionEvidence", row.executionEvidence().json());
             if (i < evidence.size()) {
                 var item = evidence.get(i);
                 copyLocation(item, out);

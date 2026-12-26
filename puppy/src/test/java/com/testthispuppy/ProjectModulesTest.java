@@ -101,6 +101,50 @@ class ProjectModulesTest {
         assertFalse(nodeOutcome(1, "Could not start runner").passed());
     }
 
+    @Test void typedNodeEvidenceDistinguishesNativeCountsFromArbitraryScriptAndCrash() {
+        var arbitrary = new ModuleProcess.Outcome(0, Path.of("native.log"), counters("#", 1, 1, 0, 0, 0, 0), 1);
+        var unverified = ProjectModules.nodeTestResult(arbitrary, "npm test", false);
+        assertEquals("skip", unverified.kind());
+        assertFalse(unverified.executionEvidence().confirmedTestsExecuted());
+        assertEquals(ExecutionEvidence.VerificationStatus.UNVERIFIED, unverified.executionEvidence().verificationStatus());
+        var crash = nodeOutcome(1, "Error before testing");
+        assertFalse(crash.passed());
+        assertFalse(crash.executionEvidence().confirmedTestsExecuted());
+        var partial = nodeOutcome(0, counters("#", 3, 1, 0, 0, 1, 1));
+        assertTrue(partial.executionEvidence().confirmedTestsExecuted());
+        assertEquals(ExecutionEvidence.VerificationStatus.INCOMPLETE, partial.executionEvidence().verificationStatus());
+        assertEquals(1L, partial.executionEvidence().counts().skipped());
+        assertEquals(1L, partial.executionEvidence().counts().todo());
+    }
+
+    @Test void preAbortedCallbackDoesNotEstablishCaseExecution() {
+        String diagnostic = """
+                not ok 1 - cancelled
+                  ---
+                  stack: |-
+                    new DOMException (node:internal/per_context/domexception:76:18)
+                    AbortSignal.abort (node:internal/abort_controller:299:14)
+                    Object.<anonymous> (fixture.test.js:4:40)
+                  ...
+                1..1
+                """;
+        var failed = nodeOutcome(1, diagnostic + counters("#", 1, 0, 1, 0, 0, 0));
+        assertFalse(failed.passed());
+        assertFalse(failed.executionEvidence().confirmedTestsExecuted());
+        var mixed = nodeOutcome(1, diagnostic + counters("#", 2, 1, 1, 0, 0, 0));
+        assertTrue(mixed.executionEvidence().confirmedTestsExecuted());
+        String spec = """
+                test at fixture.test.js:4:1
+                  AbortError: This operation was aborted
+                      at new DOMException (node:internal/per_context/domexception:76:18)
+                      at AbortSignal.abort (node:internal/abort_controller:299:14)
+                      at Object.<anonymous> (fixture.test.js:4:40)
+                """;
+        var abortedSpec = nodeOutcome(1, counters("\u2139", 1, 0, 1, 0, 0, 0) + spec);
+        assertFalse(abortedSpec.passed());
+        assertFalse(abortedSpec.executionEvidence().confirmedTestsExecuted());
+    }
+
     private static TestResult nodeOutcome(int exit, String output) {
         return ProjectModules.nodeTestResult(new ModuleProcess.Outcome(exit, Path.of("native.log"), output, 1),
                 "Node tests", true);

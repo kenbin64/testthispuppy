@@ -122,26 +122,30 @@ function execute(program,args,{cwd,environment,timeout=300000}={}){
   const env={...process.env,...environment};delete env.NODE_TEST_CONTEXT;const prior=process.env.PATH??'';for(const k of Object.keys(env))if(k.toLowerCase()==='path')delete env[k];env[process.platform==='win32'?'Path':'PATH']=path.dirname(process.execPath)+path.delimiter+prior;const r=spawnSync(program,args,{cwd,env,encoding:'utf8',timeout,windowsHide:true,maxBuffer:2*1024*1024});
   return {exitCode:r.status??null,signal:r.signal??null,stdout:r.stdout??'',stderr:r.stderr??'',error:r.error?.message??null};
 }
-function outcome(r){
+function outcome(r,plan){
   if(r.error||r.exitCode===null||r.signal)return 'execution-error';
   if(r.exitCode!==0)return 'runner-failed';
-  const combined=r.stdout+'\n'+r.stderr;
-  const counts=[...combined.matchAll(/^# tests (\d+)\s*$/gm)];
-  const passes=[...combined.matchAll(/^# pass (\d+)\s*$/gm)];
-  const fails=[...combined.matchAll(/^# fail (\d+)\s*$/gm)];
-  if(counts.length===1&&passes.length===1&&fails.length===1){
-    if(+counts[0][1]===0)return 'no-tests';
-    if(+fails[0][1]>0)return 'runner-failed';
-    if(+passes[0][1]===+counts[0][1])return 'runner-reported-pass';
-  }
-  return 'exit-zero-test-count-unverified';
+  // Only the verified direct built-in Node command owns this native TAP summary.
+  // A generic npm script, lifecycle hook or Angular command can print identical text.
+  if(plan.runner!=='node --test'||plan.args[0]!=='--test'||plan.args[1]!=='--test-reporter=tap')
+    return 'exit-zero-test-count-unverified';
+  const plain=r.stdout.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g,'');
+  const summaries=[...plain.matchAll(/^# tests (\d+)\r?\n# suites (\d+)\r?\n# pass (\d+)\r?\n# fail (\d+)\r?\n# cancelled (\d+)\r?\n# skipped (\d+)\r?\n# todo (\d+)\r?\n# duration_ms [\d.]+\s*$/gm)];
+  if(summaries.length!==1)return 'exit-zero-test-count-unverified';
+  const [total,,passed,failed,cancelled,skipped,todo]=summaries[0].slice(1).map(Number);
+  if(![total,passed,failed,cancelled,skipped,todo].every(Number.isSafeInteger)||
+     passed+failed+cancelled+skipped+todo!==total)return 'exit-zero-test-count-unverified';
+  if(total===0)return 'no-tests';
+  if(failed>0)return 'runner-failed';
+  return passed===total&&cancelled===0&&skipped===0&&todo===0
+    ?'runner-reported-pass':'exit-zero-test-count-unverified';
 }
 export function runApprovedTest(plan,approved){
   const p=verified(plan,approved,'native-test');
   assertFresh(p);
   if(proposeTest(p.root).approvalSha256!==approved)throw new Error('Project profile or tool version changed; re-review the plan');
   const result=execute(p.program,p.args,{cwd:p.root,environment:p.environment});
-  return {schema:1,status:outcome(result),runner:p.runner,version:p.version,approvalSha256:approved,...result,note:'Runner output is evidence; this command is not a sandbox or a claim all project checks ran. No automatic install.'};
+  return {schema:1,status:outcome(result,p),runner:p.runner,version:p.version,approvalSha256:approved,...result,note:'Runner output is evidence; this command is not a sandbox or a claim all project checks ran. No automatic install.'};
 }
 function defaultCache(){return path.join(os.homedir(),'.testthispuppy','native-tools');}
 function cacheState(cache,tool,version){

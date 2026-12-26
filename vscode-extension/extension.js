@@ -34,14 +34,14 @@ function activate(context) {
         if (errorReceipt) entries.unshift(new vscode.TreeItem('Runner failed. Open actual receipt if available.'));
         return entries;
       }
-      entries.unshift(new vscode.TreeItem(core.summarize(current.report)));
+      entries.unshift(new vscode.TreeItem(core.summarize(current.report, current.request)));
       for (const row of current.report.rows) {
-        const item = new vscode.TreeItem('[' + row.status + '] ' + (row.name || row.check || 'Check'));
-        item.description = Number.isInteger(row.line) ? 'line ' + row.line : '';
-        item.tooltip = String(row.detail || '');
-        item.contextValue = row.status === 'fail' ? 'ttpFailedRow' : 'ttpRow';
-        item.iconPath = new vscode.ThemeIcon(row.status === 'pass' ? 'pass' :
-          row.status === 'fail' ? 'error' : row.status === 'review' ? 'warning' : 'circle-slash');
+        const presentation = core.rowPresentation(row, current.report);
+        const item = new vscode.TreeItem(presentation.label);
+        item.description = presentation.description;
+        item.tooltip = presentation.detail;
+        item.contextValue = presentation.confirmedFailure ? 'ttpFailedRow' : 'ttpRow';
+        item.iconPath = new vscode.ThemeIcon(presentation.icon);
         item.command = { command: 'testthispuppy.showFinding', title: 'View reported finding', arguments: [row.index] };
         item.incidentIndex = row.index;
         entries.push(item);
@@ -110,7 +110,7 @@ function activate(context) {
       }, () => core.run(root, request, dir));
       current = { ...result, request, root, started };
       await publishDiagnostics(current);
-      const summary = core.summarize(result.report);
+      const summary = core.summarize(result.report, request);
       output.appendLine(summary + '\nActual result: ' + result.resultFile);
       void vscode.window.showInformationMessage('TestThisPuppy: ' + summary);
       return { report: result.report, resultFile: result.resultFile };
@@ -182,12 +182,13 @@ function activate(context) {
       try {
         const reported = await reportedLocation(row, run);
         if (!reported) continue;
+        const presentation = core.rowPresentation(row, run.report);
         const diagnostic = new vscode.Diagnostic(reported.range,
-          '[' + row.status + '] ' + String(row.name || row.check || '') + ': ' +
+          presentation.label + ': ' +
           String(row.detail || '') + (row.locationKind === 'test-assertion' ?
             ' (Reported assertion location, not an established implementation root cause.)' : '') +
           (!reported.loc.reportedColumn ? ' (Column not reported; line marked.)' : ''),
-          row.status === 'fail' ? vscode.DiagnosticSeverity.Error : vscode.DiagnosticSeverity.Warning);
+          presentation.confirmedFailure ? vscode.DiagnosticSeverity.Error : vscode.DiagnosticSeverity.Warning);
         diagnostic.source = 'TestThisPuppy';
         diagnostic.code = String(row.index);
         const key = reported.fileUri.toString();
@@ -232,8 +233,8 @@ function activate(context) {
 
   register('draftTicket', async item => {
     if (!current) throw new Error('No completed run. Run checks first.');
-    const failures = current.report.rows.filter(row => row.status === 'fail' && Number.isInteger(row.index));
-    if (!failures.length) throw new Error('No confirmed failed check. Review or skipped rows are not issue drafts.');
+    const failures = current.report.rows.filter(row => core.rowPresentation(row, current.report).confirmedFailure && Number.isInteger(row.index));
+    if (!failures.length) throw new Error('No confirmed failed check. Unverified, incomplete or skipped runner results are not issue drafts.');
     const selected = Number.isInteger(item?.incidentIndex) ? failures.find(row => row.index === item.incidentIndex) :
       (await vscode.window.showQuickPick(failures.map(row => ({
         label: String(row.name || row.check), description: 'Incident ' + row.index, row

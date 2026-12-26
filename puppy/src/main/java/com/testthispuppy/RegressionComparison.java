@@ -25,10 +25,13 @@ final class RegressionComparison {
             return name + " [" + check + ", attempt " + attempt + "]";
         }
     }
-    private record Verdict(Identity key, String status, String detail) {}
+    private record Verdict(Identity key, String status, String detail, JsonNode evidence) {}
     private record Coverage(Map<Identity, List<Integer>> counts, boolean behavior, boolean opaque, boolean interrupted) {}
 
     static TestResult compare(JsonNode baseline, JsonNode current) {
+        if (baseline != null && baseline.has("evidenceArtifactsVerified") && !baseline.path("evidenceArtifactsVerified").asBoolean()
+                || current != null && current.has("evidenceArtifactsVerified") && !current.path("evidenceArtifactsVerified").asBoolean())
+            return skip("A native artifact is missing, changed or outside its original run directory.");
         if (!completed(baseline) || !completed(current))
             return skip("Both the baseline and current run must be completed workflow snapshots.");
         JsonNode config = baseline.path("configuration");
@@ -83,6 +86,43 @@ final class RegressionComparison {
                 + "Aggregate counts do not identify individual tests or prove behavioral equivalence.", 0);
     }
 
+    /** A recorded digest is valid only for the original run's local, non-symlink evidence files. */
+    static boolean verifiedArtifacts(JsonNode report, java.nio.file.Path runDirectory) {
+        try {
+            var root = runDirectory.toRealPath();
+            var verified = new HashMap<java.nio.file.Path,String>();
+            for (JsonNode row : report.path("rows")) {
+                JsonNode ev = row.path("executionEvidence");
+                if (!ev.isObject() || !ev.path("confirmedTestsExecuted").asBoolean(false)) continue;
+                boolean assertion = ev.path("assertionExecutionConfirmed").asBoolean(false);
+                if (!assertion && !artifact(ev.path("logPath").asText(), ev.path("logSha256").asText(), root, verified)) return false;
+                var reports = ev.path("nativeReports");
+                if (!reports.isObject()) return false;
+                var fields = reports.fields();
+                while (fields.hasNext()) {
+                    var entry = fields.next();
+                    if (!artifact(entry.getKey(), entry.getValue().asText(), root, verified)) return false;
+                }
+            }
+            return true;
+        } catch (java.io.IOException | RuntimeException invalid) { return false; }
+    }
+
+    private static boolean artifact(String filename, String expected, java.nio.file.Path root,
+                                    Map<java.nio.file.Path,String> verified) throws java.io.IOException {
+        if (filename.isBlank() || !expected.matches("[a-f0-9]{64}")) return false;
+        var path = java.nio.file.Path.of(filename);
+        if (!path.isAbsolute() || !java.nio.file.Files.isRegularFile(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return false;
+        path = path.toRealPath();
+        if (!path.startsWith(root)) return false;
+        String digest = verified.get(path);
+        if (digest == null) {
+            digest = ModuleProcess.digest(path);
+            verified.put(path, digest);
+        }
+        return expected.equals(digest);
+    }
+
     private static boolean completed(JsonNode report) {
         return report != null && report.isObject() && report.path("done").isBoolean()
                 && report.path("done").booleanValue() && report.path("rows").isArray();
@@ -107,7 +147,7 @@ final class RegressionComparison {
             String source = row.path("source").asText("");
             int line = source.isBlank() ? 0 : Math.max(0, row.path("line").asInt());
             result.add(new Verdict(new Identity(check, attempt.asInt(), kind, name, source, line),
-                    status, row.path("detail").asText("")));
+                    status, row.path("detail").asText(""), row.path("executionEvidence")));
         }
         return result;
     }
@@ -137,22 +177,24 @@ final class RegressionComparison {
         for (Verdict row : verdicts) {
             Identity key = row.key();
             int count = 1;
-            if (key.kind().equals("unit")) {
-                if (NODE_NAMES.contains(key.name())) {
-                    count = nativeNodeCount(row.detail());
-                    if (count < 0) opaque = true;
-                    else if (count == 0) interrupted = true;
-                    else behavior = true;
-                } else if (row.detail().equals("Passed in Surefire.")) {
-                    behavior = true;
+            JsonNode evidence = row.evidence();
+            boolean typed = evidence.isObject() && "VERIFIED".equals(evidence.path("verificationStatus").asText());
+            if (!typed) opaque = true;
+            if (evidence.path("confirmedTestsExecuted").asBoolean(false)) {
+                var counters = evidence.path("counts");
+                var passed = counters.path("passed");
+                var discovered = counters.path("discovered");
+                if (!typed || !passed.isIntegralNumber() || !discovered.isIntegralNumber()
+                        || !passed.canConvertToInt() || passed.asInt() < 1 || passed.asInt() != discovered.asInt()
+                        || counters.path("failed").asLong(0) != 0 || counters.path("skipped").asLong(0) != 0
+                        || counters.path("todo").asLong(0) != 0 || counters.path("cancelled").asLong(0) != 0) {
+                    interrupted = true;
+                    count = 0;
                 } else {
-                    // Python, generic npm scripts, older summaries and .NET aggregate outputs cannot yet
-                    // establish matched assertion identities or coverage from an unstructured excerpt.
-                    opaque = true;
+                    behavior = true;
+                    count = passed.asInt();
                 }
-            } else if (Set.of("browser-assertion", "api-assertion", "unit-assertion").contains(key.kind()) || (key.check().equals("capsule") && Set.of("http","mock").contains(key.kind()))) {
-                behavior = true;
-            }
+            } else if (key.check().equals("unit") || key.kind().equals("unit")) opaque = true;
             counts.computeIfAbsent(key, ignored -> new ArrayList<>()).add(count);
         }
         counts.values().forEach(values -> values.sort(java.util.Comparator.reverseOrder()));

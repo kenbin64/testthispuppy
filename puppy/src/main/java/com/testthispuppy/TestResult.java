@@ -1,13 +1,12 @@
 package com.testthispuppy;
 
-/**
- * The outcome of one step or test.
- *
- * @param kind   what sort of step: setup, http, browser or cleanup
- * @param name   which test, in plain words
- * @param passed true when it did what was expected
- * @param detail what happened, especially when it failed
- * @param millis how long it took
- */
-public record TestResult(String kind, String name, boolean passed, String detail, long millis) {
+/** One observed check result; structured evidence is independent of its legacy verdict. */
+public record TestResult(String kind, String name, boolean passed, String detail, long millis,
+                         ExecutionEvidence executionEvidence) {
+    public TestResult(String kind, String name, boolean passed, String detail, long millis) {
+        this(kind, name, passed, detail, millis, ExecutionEvidence.legacy(kind, passed, detail));
+    }
+    TestResult withReports(java.util.List<NativeReportEvidence.Captured> reports) {
+        return new TestResult(kind, name, passed, detail, millis, executionEvidence.withReports(reports));
+    }
 }

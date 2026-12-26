@@ -72,6 +72,30 @@ failure rather than guessing.
 | 2 | Invalid request / runner failure |
 | 3 | Review, skipped/incomplete checks, or project behavior not tested |
 
+### Execution evidence (backward-compatible additions)
+
+Keep protocol version 1 and its existing row/check totals. The result additionally provides
+verificationStatus and per-row executionEvidence with executionStatus,
+verificationStatus, runner, counts (discovered, passed, failed, skipped, todo,
+cancelled), confirmedTestsExecuted, nullable assertionExecutionConfirmed, reason,
+and local artifact hashes when available. JSON null means unknown, not zero.
+
+A completed process can have unverified test execution. Native test cases that ran are
+not necessarily proof of a measured assertion count. An explicitly compared expected/actual
+result provides stronger assertion evidence. Zero, all-skipped, partially skipped or
+unsupported native test evidence is incomplete. Timeouts are recorded explicitly and
+do not imply a comparison occurred. A failed assertion or observed runtime failure
+remains a failure; an earlier failed repetition cannot be erased by a later passing one.
+
+The top-level totals count selected check entries, not individual native tests. Inspect
+per-runner counters and artifact identities for individual cases; do not sum duplicated
+suite/report records or confuse repetitions with unique tests. The runner retains fresh
+per-attempt output and digests; historical reports without corroborating typed evidence
+are not certification. Logs and artifact paths stay local. Trusted project code can
+still access resources allowed by the operating system; structured report validation
+is not a security sandbox or cryptographic attestation against malicious project code.
+The independent certification harness documents supported scenarios and gaps.
+
 A REVIEW or ambiguous finding is not a confirmed error. A SKIP is not a pass. A parser error,
 test assertion failure, or unsuccessful build is an observed failure of that check, not proof
 that the reported line is always the root cause. A successful source-only check does not validate

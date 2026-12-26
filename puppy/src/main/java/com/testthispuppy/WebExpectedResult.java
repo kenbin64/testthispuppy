@@ -12,9 +12,9 @@ final class WebExpectedResult {
     private WebExpectedResult() {}
 
     static TestResult check(List<TestResult> rows, String expected) {
-        long passed = rows.stream().filter(r -> r.passed() && !r.kind().equals("skip") && !r.kind().equals("review")).count();
+        long passed = rows.stream().filter(r -> r.passed() && !r.kind().equals("skip") && !r.kind().equals("review") && !unverified(r)).count();
         long failed = rows.stream().filter(r -> !r.passed()).count();
-        long skipped = rows.stream().filter(r -> r.passed() && r.kind().equals("skip")).count();
+        long skipped = rows.stream().filter(r -> r.passed() && (r.kind().equals("skip") || (!r.kind().equals("review") && unverified(r)))).count();
         long review = rows.stream().filter(r -> r.passed() && r.kind().equals("review")).count();
         String rule = expected == null ? "" : expected.strip().toLowerCase(Locale.ROOT);
         String actual = "Actual: passed=" + passed + ", failed=" + failed + ", skipped=" + skipped + ", review=" + review + ".";
@@ -37,6 +37,11 @@ final class WebExpectedResult {
         Map<String, Long> observed = Map.of("passed", passed, "failed", failed, "skipped", skipped, "review", review);
         boolean met = want.entrySet().stream().allMatch(entry -> entry.getValue().equals(observed.get(entry.getKey())));
         return new TestResult("expected", "Expected counts: " + rule, met, actual, 0);
+    }
+
+    private static boolean unverified(TestResult row) {
+        return java.util.Set.of(ExecutionEvidence.VerificationStatus.UNVERIFIED, ExecutionEvidence.VerificationStatus.INCOMPLETE)
+                .contains(row.executionEvidence().verificationStatus());
     }
 
     private static TestResult unmeasured(String actual) {

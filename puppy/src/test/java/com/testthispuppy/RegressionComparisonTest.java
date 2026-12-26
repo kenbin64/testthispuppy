@@ -85,6 +85,26 @@ class RegressionComparisonTest {
         assertEquals("regression", RegressionComparison.compare(repeated, repeated).kind());
     }
 
+    @Test void legacyUntypedNativeSummaryCannotCertifyRegression() {
+        var old = nodeWorkflow(summary("#", 2));
+        ((ObjectNode) old.path("rows").get(0)).remove("executionEvidence");
+        assertEquals("skip", RegressionComparison.compare(old, nodeWorkflow(summary("#", 2))).kind());
+    }
+
+    @Test void modifiedOrOutsideNativeArtifactCannotBeARegressionBaseline(@org.junit.jupiter.api.io.TempDir java.nio.file.Path root) throws Exception {
+        var report = nodeWorkflow(summary("#", 2));
+        var evidence = (ObjectNode) report.path("rows").get(0).path("executionEvidence");
+        var directory = java.nio.file.Files.createDirectory(root.resolve("run"));
+        var log = java.nio.file.Files.writeString(directory.resolve("native.log"), "fresh native results");
+        evidence.put("logPath", log.toString()).put("logSha256", ModuleProcess.digest(log));
+        assertTrue(RegressionComparison.verifiedArtifacts(report, directory));
+        java.nio.file.Files.writeString(log, "replaced");
+        assertFalse(RegressionComparison.verifiedArtifacts(report, directory));
+        var outside = java.nio.file.Files.writeString(root.resolve("outside.log"), "fresh native results");
+        evidence.put("logPath", outside.toString()).put("logSha256", ModuleProcess.digest(outside));
+        assertFalse(RegressionComparison.verifiedArtifacts(report, directory));
+    }
+
     private static ObjectNode browserWorkflow() {
         var report = workflow("browser");
         row(report,"browser","browser-assertion","expected status", "pass", "");
@@ -115,7 +135,23 @@ class RegressionComparisonTest {
     }
 
     private static ObjectNode row(ObjectNode report, String check, String kind, String name, String status, String detail) {
-        return report.withArray("rows").addObject().put("kind",kind).put("check",check)
+        var item = report.withArray("rows").addObject().put("kind",kind).put("check",check)
                 .put("name",name).put("status",status).put("detail",detail).put("attempt",1);
+        if (name.equals("npm test")) {
+            var match = java.util.regex.Pattern.compile("tests (\\d+)").matcher(detail);
+            if (match.find()) {
+                long discovered = Long.parseLong(match.group(1));
+                long skipped = detail.contains("skipped 1") ? 1 : 0;
+                var counts = new TestCounts(discovered, discovered - skipped, 0L, skipped, 0L, 0L);
+                var state = counts.completePass() ? ExecutionEvidence.VerificationStatus.VERIFIED : ExecutionEvidence.VerificationStatus.INCOMPLETE;
+                item.set("executionEvidence", new ExecutionEvidence(ExecutionEvidence.ExecutionStatus.COMPLETED,
+                        state, "node", counts, counts.observed(), "", "native.log", "fixture-hash", 0).json());
+            }
+        } else if (kind.equals("unit") && detail.equals("Passed in Surefire.")) {
+            item.set("executionEvidence", new ExecutionEvidence(ExecutionEvidence.ExecutionStatus.COMPLETED,
+                    ExecutionEvidence.VerificationStatus.VERIFIED, "surefire", TestCounts.one(true), true,
+                    detail, "native.log", "fixture-hash", 0).json());
+        } else item.set("executionEvidence", ExecutionEvidence.legacy(kind, !status.equals("fail"), detail).json());
+        return item;
     }
 }

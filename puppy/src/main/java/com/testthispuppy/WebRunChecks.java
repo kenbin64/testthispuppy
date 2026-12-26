@@ -172,7 +172,9 @@ final class WebRunChecks {
             case "module" -> module(req, out);
             case "browser" -> !req.trust() ? skip("browser", "Review and trust the local app first.") : new Batch(BrowserWorkflow.run(req.browser(), out), List.of());
             case "api" -> !req.trust() ? skip("api", "Review and trust the local test service first.") : new Batch(ApiContractChecks.run(req.api(),out).stream().map(r -> r.kind().equals("api") ? new TestResult("api-assertion",r.name(),r.passed(),r.detail(),r.millis()) : r).toList(), List.of());
-            case "capsule" -> !req.trust() ? skip("capsule","Explicitly trust the local capsule image/project.") : new Batch(CapsuleChecks.run(req.capsule(),out),List.of());
+            case "capsule" -> !req.trust() ? skip("capsule","Explicitly trust the local capsule image/project.") : new Batch(CapsuleChecks.run(req.capsule(),out).stream().map(r ->
+                        Set.of("http","mock").contains(r.kind()) ? new TestResult(r.kind(),r.name(),r.passed(),r.detail(),r.millis(),
+                                ExecutionEvidence.legacy("api-assertion",r.passed(),r.detail())) : r).toList(),List.of());
             case "browser-map" -> !req.trust() ? skip("browser-map", "Review and trust the local app first.") : new Batch(BrowserWorkflow.map(req.browser(), out), List.of());
             default -> throw new IllegalArgumentException("unknown check");
         };
@@ -286,7 +288,7 @@ final class WebRunChecks {
         Path root = req.source();
         if (req.unitCases()!=null) {
             var cases=UnitCaseChecks.run(req.unitCases(),out).stream().map(r -> r.kind().equals("unit")
-                    ? new TestResult("unit-assertion",r.name(),r.passed(),r.detail(),r.millis()) : r).toList();
+                    ? new TestResult("unit-assertion",r.name(),r.passed(),r.detail(),r.millis(),r.executionEvidence()) : r).toList();
             return new Batch(cases,List.of());
         }
         boolean maven = Files.isRegularFile(root.resolve("pom.xml"));
@@ -299,12 +301,62 @@ final class WebRunChecks {
         if (selected != ProjectModules.Module.JAVA)
             return new Batch(List.of(ProjectModules.browserUnit(selected, root, out)), List.of());
         if (!maven) return skip("unit", "A Maven pom.xml is required for the Java unit suite.");
+        return new Batch(mavenUnit(root, out), List.of());
+    }
+
+    static List<TestResult> mavenUnit(Path root, Path out) throws Exception {
+        boolean isolated = isolatedSelfTest(root);
+        java.util.function.Predicate<Path> filter = file -> file.getParent() != null &&
+                file.getParent().getFileName().toString().equals("surefire-reports")
+                && (!isolated || file.getParent().getParent().getFileName().toString().equals("ttp-selftest"))
+                && file.getFileName().toString().matches("TEST-.*\\.xml");
+        var before = NativeReportEvidence.snapshot(root, filter);
         long started = System.currentTimeMillis();
-        var result = ModuleProcess.run(root, out, "unit-tests",
-                mavenCommand(root, "test"));
-        List<TestResult> found = currentMavenTests(root, started);
-        if (!result.ok() && found.stream().allMatch(TestResult::passed)) found.add(result.result("unit", "Maven tests"));
-        return found.isEmpty() ? skip("unit", "Maven reported no current Surefire test results.") : new Batch(found, List.of());
+        var result = ModuleProcess.run(root, out, "unit-tests", mavenCommand(root, "test"));
+        var captured = NativeReportEvidence.fresh(root, filter, before, started, out.resolve("maven-evidence"), "surefire");
+        List<TestResult> rows = new ArrayList<>();
+        boolean missing = NativeReportEvidence.snapshot(root, filter).size() > captured.size();
+        for (var report : captured) {
+            if (report.counts() == null) {
+                rows.add(result.nativeResult("surefire", report.path().getFileName().toString(), null,
+                        "Fresh Maven report is malformed or inconsistent.", false).withReports(List.of(report)));
+                continue;
+            }
+            // Parser already validated the complete file and row counts.
+            var factory = javax.xml.parsers.DocumentBuilderFactory.newInstance();
+            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+            factory.setAttribute(javax.xml.XMLConstants.ACCESS_EXTERNAL_DTD, "");
+            factory.setAttribute(javax.xml.XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
+            var cases = factory.newDocumentBuilder().parse(new java.io.ByteArrayInputStream(report.bytes()))
+                    .getElementsByTagName("testcase");
+            if (report.counts().discovered() == null || report.counts().discovered() != cases.getLength()) {
+                rows.add(result.nativeResult("surefire", report.path().getFileName().toString(), null,
+                        "Native report row hierarchy does not match validated case count.", false).withReports(List.of(report)));
+                continue;
+            }
+            for (int i = 0; i < cases.getLength(); i++) {
+                var node = (org.w3c.dom.Element) cases.item(i);
+                var failures = node.getElementsByTagName("failure");
+                if (failures.getLength() == 0) failures = node.getElementsByTagName("error");
+                boolean failed = failures.getLength() > 0;
+                boolean skipped = node.getElementsByTagName("skipped").getLength() > 0;
+                String title = node.getAttribute("classname") + "." + node.getAttribute("name");
+                String detail = failed ? ((org.w3c.dom.Element) failures.item(0)).getAttribute("message")
+                        : skipped ? "Skipped by the test runner." : "Passed in Surefire.";
+                var counts = skipped ? new TestCounts(1L, 0L, 0L, 1L, null, null) : TestCounts.one(!failed);
+                var evidence = new ExecutionEvidence(result.lifecycle(), failed ? ExecutionEvidence.VerificationStatus.FAILED
+                        : skipped ? ExecutionEvidence.VerificationStatus.INCOMPLETE : ExecutionEvidence.VerificationStatus.VERIFIED,
+                        "surefire", counts, !skipped, detail, result.log().toAbsolutePath().toString(), result.logSha256(),
+                        result.exit() < 0 ? null : result.exit()).withReports(List.of(report));
+                rows.add(new TestResult(skipped ? "skip" : "unit", title, !failed, detail, 0, evidence));
+            }
+        }
+        if (rows.isEmpty() || missing) rows.add(result.nativeResult("surefire", "Maven tests", null,
+                "No complete fresh Surefire evidence for all report files.", false).withReports(captured));
+        if (!result.ok() && rows.stream().allMatch(TestResult::passed))
+            rows.add(result.nativeResult("surefire", "Maven test command", null,
+                    "Maven failed before a verified clean test result.", false).withReports(captured));
+        return rows;
     }
 
     /** Only this checkout opts into isolated test outputs; other Maven projects keep their own build configuration. */
@@ -323,32 +375,6 @@ final class WebRunChecks {
         if (isolatedSelfTest(root)) command.add("-Dttp.build.base=target/ttp-selftest");
         command.addAll(List.of(goals));
         return command;
-    }
-
-    private static List<TestResult> currentMavenTests(Path root, long started) throws Exception {
-        List<TestResult> rows = new ArrayList<>();
-        var xml = javax.xml.parsers.DocumentBuilderFactory.newInstance();
-        xml.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
-        boolean isolated = isolatedSelfTest(root);
-        try (var files = Files.walk(root)) {
-            for (Path file : files.filter(Files::isRegularFile).filter(p -> p.getParent().getFileName().toString().equals("surefire-reports")
-                    && (!isolated || p.getParent().getParent().getFileName().toString().equals("ttp-selftest"))
-                    && p.getFileName().toString().matches("TEST-.*\\.xml")).sorted().toList()) {
-                if (Files.getLastModifiedTime(file).toMillis() < started) continue;
-                var cases = xml.newDocumentBuilder().parse(file.toFile()).getElementsByTagName("testcase");
-                for (int i = 0; i < cases.getLength(); i++) {
-                    var node = (org.w3c.dom.Element) cases.item(i);
-                    var failed = node.getElementsByTagName("failure");
-                    if (failed.getLength() == 0) failed = node.getElementsByTagName("error");
-                    boolean skipped = node.getElementsByTagName("skipped").getLength() > 0;
-                    String title = node.getAttribute("classname") + "." + node.getAttribute("name");
-                    String detail = failed.getLength() > 0 ? ((org.w3c.dom.Element) failed.item(0)).getAttribute("message")
-                            : skipped ? "Skipped by the test runner." : "Passed in Surefire.";
-                    rows.add(new TestResult(skipped ? "skip" : "unit", title, failed.getLength() == 0, detail, 0));
-                }
-            }
-        }
-        return rows;
     }
 
     private static Batch mutation(Request req, Path out) throws Exception {

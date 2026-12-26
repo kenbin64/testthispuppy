@@ -93,5 +93,10 @@ class WebDotNetDebugAdapterTest {
             debug.start(root,source,10,"script");var error=waitFor(debug,"error",0);
             assertTrue(error.path("message").asText().contains("Build"),error.toPrettyString());
         }
+        // Windows must release the refused project immediately, not later during JUnit cleanup.
+        Files.delete(source);
+        Files.delete(root.resolve("Cart.csproj"));
+        Files.delete(root);
+        assertFalse(Files.exists(root));
     }
 }

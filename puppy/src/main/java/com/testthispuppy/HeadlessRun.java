@@ -76,31 +76,40 @@ final class HeadlessRun {
         WebApp.Run run = WebApp.prepareRun(request, runRoot);
         WebApp.execute(run);
         ObjectNode response = WebApp.snapshot(run);
-        boolean behavior = false, requiresReview = false;
-        for (JsonNode row : response.path("rows")) {
-            String status = row.path("status").asText();
-            if (("unit".equals(row.path("check").asText()) || "browser-assertion".equals(row.path("kind").asText()) || "api-assertion".equals(row.path("kind").asText()) || ("capsule".equals(row.path("check").asText()) && Set.of("http","mock").contains(row.path("kind").asText()))) && Set.of("pass", "fail").contains(status)) behavior = true;
-            if (Set.of("review", "repair", "notice").contains(status)) requiresReview = true;
-        }
-        String outcome;
-        int exitCode;
-        if (run.exitCode == 2) { outcome = "runner_error"; exitCode = 2; }
-        else if (response.path("failed").asInt() > 0 || run.exitCode == 1) { outcome = "failed"; exitCode = 1; }
-        else if (requiresReview || response.path("skipped").asInt() > 0 || (kind.equals("project") && !behavior)
-                || response.path("passed").asInt() == 0) { outcome = "incomplete"; exitCode = 3; }
-        else { outcome = "passed_selected_checks"; exitCode = 0; }
         if (!kind.equals("snippet")) response.put("sourceTarget", request.path("target").asText());
-        response.put("protocolVersion", 1).put("outcome", outcome).put("exitCode", exitCode)
-                .put("behaviorTestsExecuted", behavior)
-                .put("scope", behavior ? "Selected project tests executed; this is not proof of defect-free code."
-                        : "No behavioral assertions executed; do not claim correctness.")
-                .put("reportDirectory", run.folder.toAbsolutePath().toString());
+        response.put("protocolVersion", 1).put("reportDirectory", run.folder.toAbsolutePath().toString());
         ObjectNode reports = response.putObject("reports");
         for (String filename : List.of("report.json", "report.html", "workflow.json", "source-quality.md", "code-fixes.md", "browser-map.json")) {
             Path file = run.folder.resolve(filename);
             if (Files.isRegularFile(file)) reports.put(filename, file.toAbsolutePath().toString());
         }
         return response;
+    }
+
+    /** One conservative verdict policy for the GUI and CLI; a failure cannot be hidden by review or missing evidence. */
+    static ObjectNode verdict(ObjectNode response, String kind, boolean done, int runnerExit) {
+        boolean behavior = false, incomplete = false;
+        for (JsonNode row : response.path("rows")) {
+            String status = row.path("status").asText();
+            var evidence = row.path("executionEvidence");
+            behavior |= evidence.path("confirmedTestsExecuted").asBoolean(false);
+            if (Set.of("review", "repair", "notice", "skip").contains(status)) incomplete = true;
+            if (!"finding".equals(row.path("kind").asText()) &&
+                    Set.of("UNVERIFIED", "INCOMPLETE").contains(evidence.path("verificationStatus").asText())) incomplete = true;
+        }
+        int code;
+        String outcome;
+        if (!done) { code = runnerExit; outcome = "running"; }
+        else if (response.path("failed").asInt() > 0 || runnerExit == 1) { code = 1; outcome = "failed"; }
+        else if (runnerExit == 2) { code = 2; outcome = "runner_error"; }
+        else if (incomplete || ("project".equals(kind) && !behavior) || response.path("passed").asInt() == 0) {
+            code = 3; outcome = "incomplete";
+        } else { code = 0; outcome = "passed_selected_checks"; }
+        String verification = !done || code == 2 ? "UNVERIFIED" : code == 0 ? "VERIFIED" : code == 1 ? "FAILED" : "INCOMPLETE";
+        return response.put("exitCode", code).put("outcome", outcome).put("verificationStatus", verification)
+                .put("behaviorTestsExecuted", behavior)
+                .put("scope", behavior ? "Selected behavioral tests executed; this is not proof of defect-free code."
+                        : "No behavioral test execution confirmed; do not claim correctness.");
     }
 
     static String sha256(byte[] bytes) {

@@ -305,10 +305,12 @@ public final class WebApp {
             if (!Files.isRegularFile(saved, java.nio.file.LinkOption.NOFOLLOW_LINKS) || Files.size(saved) > 16L * 1024 * 1024)
                 throw new IllegalArgumentException("Baseline not found. First run the chosen checks and use that completed passing run ID.");
             baseline = JSON.readTree(saved.toFile());
+            if (baseline instanceof ObjectNode object) object.put("evidenceArtifactsVerified", RegressionComparison.verifiedArtifacts(object, saved.getParent()));
             if (baseline == null || !baseline.path("done").asBoolean() || !baseline.path("id").asText().equals(selection.baselineId()))
                 throw new IllegalArgumentException("Baseline is incomplete or invalid.");
         }
-        Files.createDirectories(folder);
+        Files.createDirectories(runRoot);
+        Files.createDirectory(folder);
         if (snippet != null) Files.writeString(snippet, req.path("code").asText(), StandardCharsets.UTF_8);
         Run run = new Run(id, folder, label(req), selection);
         run.configuration = RegressionProfile.configuration(selection, run.label, req);
@@ -422,6 +424,9 @@ public final class WebApp {
                         result = new WebRunChecks.Batch(List.of(new TestResult(check, name, false,
                                 "Check could not finish: " + String.valueOf(e.getMessage()), 0)), List.of());
                     }
+                    if (result.results().isEmpty()) result = new WebRunChecks.Batch(
+                            List.of(new TestResult("skip", name, true, "Selected check produced no verdict evidence.", 0)),
+                            result.findings());
                     long failed = result.results().stream().filter(item -> !item.passed()).count();
                     var locations = failed == 0 ? List.<WebFailureLocations.Location>of()
                             : WebFailureLocations.inspect(run.request.source(), check, out);
@@ -451,6 +456,7 @@ public final class WebApp {
             if (run.request.checks().contains("regression")) {
                 event(run,"start","Regression comparison","regression",1,"Comparing against verified prior settings and results.");
                 ObjectNode current = snapshot(run);
+                current.put("evidenceArtifactsVerified", RegressionComparison.verifiedArtifacts(current, run.folder));
                 current.put("done",true).put("exitCode",combined.stream().allMatch(TestResult::passed) ? 0 : 1);
                 TestResult comparison = RegressionComparison.compare(run.baseline,current);
                 appendVerdict(run,comparison,"regression",1,null);
@@ -460,7 +466,7 @@ public final class WebApp {
             synchronized (run.rows) { evidence = run.rows.stream().map(ObjectNode::deepCopy).toList(); }
             Reporter.write(combined, run.folder.resolve("report.json"), evidence);
             Reporter.writeHtml(combined, run.folder.resolve("report.html"), evidence);
-            run.exitCode = combined.stream().allMatch(TestResult::passed) ? 0 : 1;
+            run.exitCode = combined.stream().anyMatch(r -> !r.passed()) ? 1 : 0;
         } catch (Exception e) {
             run.log.add("TestThisPuppy stopped with an error: " + e);
             run.exitCode = 2;
@@ -473,7 +479,9 @@ public final class WebApp {
     }
 
     private static String status(TestResult item) {
-        return !item.passed() ? "fail" : item.kind().equals("skip") ? "skip" : item.kind().equals("review") ? "review" : "pass";
+        return !item.passed() ? "fail" : item.kind().equals("review") ? "review" : item.kind().equals("skip")
+                || java.util.Set.of(ExecutionEvidence.VerificationStatus.UNVERIFIED, ExecutionEvidence.VerificationStatus.INCOMPLETE).contains(item.executionEvidence().verificationStatus())
+                ? "skip" : "pass";
     }
 
     private static String checkLabel(String check) {
@@ -507,7 +515,8 @@ public final class WebApp {
         synchronized (run.rows) {
             run.rows.add(withLocation(JSON.createObjectNode().put("index", run.rows.size()).put("kind", item.kind())
                     .put("check", check).put("name", item.name()).put("status", outcome).put("detail", item.detail())
-                    .put("millis", item.millis()).put("attempt", attempt).put("canFix", false), location));
+                    .put("millis", item.millis()).put("attempt", attempt).put("canFix", false)
+                    .set("executionEvidence", item.executionEvidence().json()), location));
         }
         event(run, outcome, item.name(), check, attempt, item.detail());
     }
@@ -569,7 +578,8 @@ public final class WebApp {
                 case "review" -> review++;
             }
         }
-        return out.put("passed", passed).put("failed", failed).put("skipped", skipped).put("review", review);
+        out.put("passed", passed).put("failed", failed).put("skipped", skipped).put("review", review);
+        return HeadlessRun.verdict(out, run.request.kind(), run.done, run.exitCode);
     }
 
     private synchronized void fixRun(HttpExchange ex, String id) throws IOException {

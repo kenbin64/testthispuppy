@@ -107,6 +107,8 @@ Never call third-party services as part of a test. Use local API contract cases 
 
 - Exit 0: selected checks passed. Exit 1: observed check failure. Exit 2: invalid request or infrastructure failure. Exit 3: incomplete, skipped, or review. Never convert a skip, ambiguous result, or source-only pass into behavioral success.
 
+- Read per-row executionEvidence and verificationStatus separately from the process exit. Unknown counts (null) are not zero. Selected check-entry totals are not native test-case totals. Confirm test execution and assertion comparison separately; zero, partially skipped, all-skipped, timed out or unverified test runs never certify complete behavior. Preserve repeated attempts and verify fresh artifact identities/digests instead of trusting a historical report. Report uncovered or unsupported frameworks honestly.
+
 - Report actual expected vs observed values and the exact source path and line when available. A reported test assertion location is not automatically the implementation root cause. Mark unconfirmed static findings **Ambiguous - check code**. Do not change code simply to satisfy a heuristic or hide an intentionally failing fixture.
 
 - ALWAYS show the human the actual test report before proposing or applying fixes: test scope, counts of pass/fail/skip/review, individual observed results, expected vs actual values, exact locations if known, and local report path. Never hide a failure or ambiguous item. For a large report provide a concise overview plus the complete report file.

@@ -46,4 +46,18 @@ class HeadlessRunTest {
         assertThrows(java.nio.file.FileAlreadyExistsException.class, () -> HeadlessRun.run(req.toString(), output.toString()));
         assertArrayEquals(before, Files.readAllBytes(output));
     }
+    @Test void confirmedBehaviorAndFailurePrecedenceComeOnlyFromEvidence() {
+        var report = JSON.createObjectNode().put("passed", 1).put("failed", 1).put("skipped", 1);
+        var rows = report.putArray("rows");
+        rows.addObject().put("kind", "unit").put("check", "unit").put("status", "fail")
+                .set("executionEvidence", ExecutionEvidence.legacy("unit", false, "crash").json());
+        rows.addObject().put("kind", "skip").put("check", "unit").put("status", "skip")
+                .set("executionEvidence", ExecutionEvidence.legacy("skip", true, "blocked").json());
+        var verdict = HeadlessRun.verdict(report, "project", true, 2);
+        assertEquals(1, verdict.path("exitCode").asInt());
+        assertFalse(verdict.path("behaviorTestsExecuted").asBoolean());
+        rows.addObject().put("kind", "unit-assertion").put("check", "unit").put("status", "pass")
+                .set("executionEvidence", ExecutionEvidence.legacy("unit-assertion", true, "observed").json());
+        assertTrue(HeadlessRun.verdict(report, "project", true, 0).path("behaviorTestsExecuted").asBoolean());
+    }
 }

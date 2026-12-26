@@ -40,6 +40,36 @@ class HostedRunnerTest {
     }
 
     @Test
+    void repeatedRelayJobCannotReusePriorSuccessfulReport(@org.junit.jupiter.api.io.TempDir java.nio.file.Path root) throws Exception {
+        String id = "b4a63854-c6c4-4546-ae78-90e9d106b072";
+        var first = HostedRunner.newAttemptDirectory(root, id);
+        var second = HostedRunner.newAttemptDirectory(root, id);
+        assertNotEquals(first, second);
+        java.nio.file.Files.writeString(first.resolve("report.json"),
+                "{\"passed\":1,\"failed\":0,\"skipped\":0,\"review\":0,\"results\":[{\"status\":\"pass\"}]}");
+        var accepted = HostedRunner.readFreshReport(first);
+        assertEquals(0, HostedRunner.reportExitCode(0, accepted));
+        assertEquals(64, accepted.sha256().length());
+        assertEquals(3, HostedRunner.reportExitCode(0, HostedRunner.readFreshReport(second)));
+        assertEquals(1, HostedRunner.reportExitCode(1, HostedRunner.readFreshReport(second)));
+    }
+
+    @Test
+    void missingMalformedContradictoryAndSkippedEvidenceNeverMakesGreen(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        var file = dir.resolve("report.json");
+        for (String text : java.util.List.of("{broken", "{}", "{\"passed\":2,\"failed\":0,\"skipped\":0,\"review\":0,\"results\":[{}]}")) {
+            java.nio.file.Files.writeString(file, text);
+            assertEquals(3, HostedRunner.reportExitCode(0, HostedRunner.readFreshReport(dir)));
+        }
+        java.nio.file.Files.writeString(file, "{\"passed\":1,\"failed\":0,\"skipped\":1,\"review\":0,\"results\":[{\"status\":\"pass\"},{\"status\":\"skip\"}]}");
+        assertEquals(3, HostedRunner.reportExitCode(0, HostedRunner.readFreshReport(dir)));
+        java.nio.file.Files.writeString(file, "{\"passed\":2,\"failed\":0,\"skipped\":0,\"review\":0,\"results\":[{\"status\":\"pass\"},{\"status\":\"fail\"}]}");
+        assertEquals(3, HostedRunner.reportExitCode(0, HostedRunner.readFreshReport(dir)));
+        java.nio.file.Files.writeString(file, "{\"passed\":1,\"failed\":1,\"skipped\":0,\"review\":0,\"results\":[{\"status\":\"pass\"},{\"status\":\"fail\"}]}");
+        assertEquals(1, HostedRunner.reportExitCode(0, HostedRunner.readFreshReport(dir)));
+    }
+
+    @Test
     void newSecretIsAUniqueBase64KeyOfExactly32Bytes() {
         String one = HostedRunner.newSecret();
         String two = HostedRunner.newSecret();

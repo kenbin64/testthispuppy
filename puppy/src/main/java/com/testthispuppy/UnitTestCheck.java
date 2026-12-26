@@ -22,31 +22,19 @@ final class UnitTestCheck {
     }
 
     static List<TestResult> run(Path root, Path log) throws Exception {
-        boolean windows = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win");
-        if (Files.exists(root.resolve("pom.xml"))) {
-            long start = System.currentTimeMillis();
-            int exit = new ProcessBuilder(windows ? "mvn.cmd" : "mvn", "-q", "test", "-Dsurefire.failIfNoSpecifiedTests=false")
-                    .directory(root.toFile()).redirectErrorStream(true).redirectOutput(log.toFile()).start().waitFor();
-            List<TestResult> results = surefire(root, System.currentTimeMillis() - start);
-            if (results.isEmpty()) {
-                results.add(new TestResult("unit", "unit tests", exit == 0, exit == 0 ? "the build passed but no test reports were written (no tests?)"
-                        : "the build failed before tests ran (exit " + exit + "); see " + log.getFileName(), System.currentTimeMillis() - start));
-            }
-            if (exit != 0 && results.stream().allMatch(TestResult::passed)) {
-                results.add(new TestResult("unit", "Maven test command", false,
-                        "Maven exited " + exit + "; previous passing reports cannot override it. See " + log.getFileName(),
-                        System.currentTimeMillis() - start));
-            }
-            return results;
+        if (Files.exists(root.resolve("pom.xml")) ||
+                Files.isRegularFile(root.resolve("package.json")) && hasRealTestScript(Files.readString(root.resolve("package.json")))) {
+            Path nativeRun = Files.createTempDirectory(log.toAbsolutePath().getParent(), "native-run-");
+            List<TestResult> rows = Files.exists(root.resolve("pom.xml"))
+                    ? WebRunChecks.mavenUnit(root, nativeRun)
+                    : List.of(ProjectModules.nodeTests(root, nativeRun, false));
+            Reporter.write(rows, nativeRun.resolve("report.json"));
+            Reporter.writeHtml(rows, nativeRun.resolve("report.html"));
+            return rows;
         }
-        if (Files.exists(root.resolve("package.json"))) {
-            if (hasRealTestScript(Files.readString(root.resolve("package.json")))) {
-                // Share the Node module runner and its reporter evidence checks with the legacy CLI.
-                return List.of(ProjectModules.nodeTests(root, log.toAbsolutePath().getParent(), false));
-            }
+        if (Files.exists(root.resolve("package.json")))
             return List.of(new TestResult("skip", "unit tests (npm test)", true, "No npm test script configured.", 0));
-        }
-        return List.of(new TestResult("unit", "unit tests", true, "no unit tests found to run (no pom.xml, and no test script in package.json)", 0));
+        return List.of(new TestResult("skip", "unit tests", true, "no unit tests found to run (no pom.xml, and no test script in package.json)", 0));
     }
 
     /** npm's placeholder script ("Error: no test specified") is not a test suite. */

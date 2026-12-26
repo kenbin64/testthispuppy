@@ -77,7 +77,7 @@ class UnitCaseChecksTest {
         assertThrows(IllegalArgumentException.class, () -> UnitCaseChecks.parse(spec, temp));
     }
 
-    @Test void missingExportIsSkippedAndNeverSettledPromiseFails() throws Exception {
+    @Test void missingExportAndNeverSettledPromiseHaveNoConfirmedAssertion() throws Exception {
         requireNode();
         Files.writeString(temp.resolve("cart.cjs"), "exports.pending = () => new Promise(()=>{});");
         ObjectNode spec = (ObjectNode) JSON.readTree("""
@@ -88,7 +88,19 @@ class UnitCaseChecksTest {
         assertEquals("skip", UnitCaseChecks.run(UnitCaseChecks.parse(spec, temp), temp).getFirst().kind());
         spec.put("exportName","pending");
         var result = UnitCaseChecks.run(UnitCaseChecks.parse(spec, temp), temp).getFirst();
-        assertEquals("unit", result.kind(), result.detail());
-        assertFalse(result.passed(), result.detail());
+        assertEquals("skip", result.kind(), result.detail());
+        assertEquals(ExecutionEvidence.ExecutionStatus.TIMED_OUT, result.executionEvidence().executionStatus());
+        assertEquals(ExecutionEvidence.VerificationStatus.UNVERIFIED, result.executionEvidence().verificationStatus());
+        assertFalse(result.executionEvidence().confirmedTestsExecuted());
+    }
+    @Test void timeoutBeforeComparisonIsUnverifiedEvenIfFunctionStarted(@TempDir Path temp) throws Exception {
+        try { assertTrue(new ProcessBuilder("node","--version").start().waitFor(5, TimeUnit.SECONDS)); }
+        catch (java.io.IOException unavailable) { org.junit.jupiter.api.Assumptions.abort("Node unavailable"); }
+        Files.writeString(temp.resolve("slow.cjs"), "exports.wait = async () => { await new Promise(r => setTimeout(r, 8000)); return 1; };");
+        var json = new ObjectMapper().readTree("{\"file\":\"slow.cjs\",\"exportName\":\"wait\",\"cases\":[{\"name\":\"timeout\",\"args\":[],\"expected\":1}]}");
+        var result = UnitCaseChecks.run(UnitCaseChecks.parse(json, temp), temp).getFirst();
+        assertEquals("skip", result.kind());
+        assertEquals(ExecutionEvidence.ExecutionStatus.TIMED_OUT, result.executionEvidence().executionStatus());
+        assertFalse(result.executionEvidence().confirmedTestsExecuted());
     }
 }

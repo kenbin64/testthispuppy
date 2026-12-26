@@ -85,4 +85,27 @@ class QuickCheckTest {
         assertEquals("CartTest.appliesDiscount", results.get(1).name());
         assertEquals("expected 90 but was 100", results.get(1).detail());
     }
+    @Test void repeatedLegacyModuleUsesFreshNativeEvidenceAndPreservesOldVerdict(@org.junit.jupiter.api.io.TempDir java.nio.file.Path work) throws Exception {
+        var root = java.nio.file.Files.createDirectory(work.resolve("app"));
+        var out = java.nio.file.Files.createDirectory(work.resolve("reports"));
+        java.nio.file.Files.writeString(root.resolve("package.json"), "{\"scripts\":{\"test\":\"node --test\"}}");
+        var impl = java.nio.file.Files.writeString(root.resolve("value.cjs"), "module.exports=4;");
+        java.nio.file.Files.writeString(root.resolve("value.test.cjs"),
+                "const {test}=require('node:test');const assert=require('node:assert/strict');test('value',()=>assert.equal(require('./value.cjs'),4));");
+        String[] args = {"module", "node", root.toString(), "--trust", "--out", out.toString()};
+        assertEquals(0, QuickCheck.run(args));
+        java.nio.file.Path first;
+        try (var children = java.nio.file.Files.list(out)) {
+            first = children.filter(java.nio.file.Files::isDirectory).findFirst().orElseThrow();
+        }
+        byte[] original = java.nio.file.Files.readAllBytes(first.resolve("report.json"));
+        java.nio.file.Files.writeString(impl, "module.exports=5;");
+        assertEquals(1, QuickCheck.run(args));
+        org.junit.jupiter.api.Assertions.assertArrayEquals(original, java.nio.file.Files.readAllBytes(first.resolve("report.json")));
+        try (var children = java.nio.file.Files.list(out)) {
+            assertEquals(2, children.filter(java.nio.file.Files::isDirectory).count());
+        }
+        var report = new com.fasterxml.jackson.databind.ObjectMapper().readTree(out.resolve("report.json").toFile());
+        assertEquals(1, report.path("failed").asInt());
+    }
 }

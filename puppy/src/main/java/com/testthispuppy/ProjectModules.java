@@ -142,13 +142,17 @@ final class ProjectModules {
 
     private static TestResult dotnetTests(Path root, Path out, Path project, boolean alreadyBuilt)
             throws IOException, InterruptedException {
-        var command = new ArrayList<>(List.of("dotnet", "test", project.toString(), "--no-restore"));
+        Path reports = Files.createDirectory(out.resolve("dotnet-trx"));
+        var command = new ArrayList<>(List.of("dotnet", "test", project.toString(), "--no-restore",
+                "--logger", "trx", "--results-directory", reports.toString()));
         if (alreadyBuilt) command.add("--no-build");
+        long started = System.currentTimeMillis();
         var tests = ModuleProcess.run(root, out, "dotnet-test", command);
-        return tests.ok() && (!tests.matches("(?im)^.*(?:Total (?:tests|number of tests)|Passed!|Failed!|Skipped!|Test summary:).*$")
-                || tests.matches("(?im)^.*Total (?:tests|number of tests):? +0(?:\\s|$).*$"))
-                ? tests.skipped(".NET test suite", "No test execution was verified.")
-                : tests.result("unit", ".NET test suite");
+        var captured = NativeReportEvidence.fresh(reports, f -> f.toString().endsWith(".trx"),
+                Map.of(), started, out.resolve("dotnet-evidence"), "trx");
+        var counts = NativeReportEvidence.sum(captured);
+        return tests.nativeResult("dotnet", ".NET test suite", counts,
+                "Fresh TRX test evidence: " + captured.size() + " report(s); missing or skipped cases are incomplete.", false).withReports(captured);
     }
 
     private static List<TestResult> python(Path root, Map<String, String> options, Path out) throws Exception {
@@ -173,14 +177,71 @@ final class ProjectModules {
 
     private static TestResult pythonTests(Path root, Path out, String python, String runner)
             throws IOException, InterruptedException {
-        List<String> command = runner.equals("pytest") ? List.of(python, "-B", "-m", "pytest", "-q")
-                : List.of(python, "-B", "-m", "unittest", "discover", "-s", Files.isDirectory(root.resolve("tests")) ? "tests" : ".");
+        Path report = out.resolve(runner.equals("pytest") ? "pytest-current.xml" : "unittest-current.json");
+        List<String> command = runner.equals("pytest") ? List.of(python, "-B", "-m", "pytest", "-q",
+                "--junitxml=" + report.toString())
+                : List.of(python, "-B", "-c", UNITTEST_NATIVE, Files.isDirectory(root.resolve("tests")) ? "tests" : ".", report.toString());
+        long started = System.currentTimeMillis();
         var tests = ModuleProcess.run(root, out, "python-tests", command);
-        if ((runner.equals("pytest") && tests.exit() == 5)
-                || (runner.equals("unittest") && tests.ok() && tests.matches("(?m)^Ran 0 tests?\\b.*$"))) {
-            return tests.skipped("Python tests (" + runner + ")", "No tests discovered.");
+        TestCounts counts;
+        List<NativeReportEvidence.Captured> captured = List.of();
+        if (runner.equals("pytest")) {
+            captured = NativeReportEvidence.fresh(out, f -> f.equals(report), Map.of(), started,
+                    out.resolve("pytest-evidence"), "pytest");
+            counts = Set.of(0, 1, 5).contains(tests.exit()) ? NativeReportEvidence.sum(captured) : null;
+            if (tests.exit() == 5 && counts == null) counts = new TestCounts(0L, 0L, 0L, 0L, null, null);
+        } else {
+            captured = NativeReportEvidence.fresh(out, f -> f.equals(report), Map.of(), started,
+                    out.resolve("unittest-evidence"), "unittest");
+            counts = NativeReportEvidence.sum(captured);
         }
-        return tests.result("unit", "Python tests (" + runner + ")");
+        return tests.nativeResult(runner, "Python tests (" + runner + ")", counts,
+                counts == null ? "No complete current Python test evidence." : "Native Python counts observed; skipped or absent cases are incomplete.",
+                runner.equals("pytest") && tests.exit() == 5).withReports(captured);
+    }
+
+    // This only invokes Python's own standard-library discovery and TextTestRunner.
+    // The exclusive result file records actual TestResult counters, never stdout prose.
+    private static final String UNITTEST_NATIVE = """
+            import json, pathlib, sys, unittest
+            start, report = sys.argv[1:]
+            loader = unittest.TestLoader()
+            suite = loader.discover(start)
+            discovered = suite.countTestCases()
+            result = unittest.TextTestRunner().run(suite)
+            failures = len(result.failures) + len(result.unexpectedSuccesses)
+            case_errors = sum(1 for case, trace in result.errors
+                if isinstance(case, unittest.TestCase) and type(case).__name__ != '_FailedTest'
+                and '_callSetUp' not in trace)
+            infrastructure_errors = len(result.errors) - case_errors
+            skipped = len(result.skipped)
+            todo = len(result.expectedFailures)
+            passed = result.testsRun - failures - len(result.errors) - skipped - todo
+            data = dict(discovered=discovered, passed=max(0, passed), failed=failures + case_errors,
+                skipped=skipped, todo=todo, cancelled=0, infrastructureErrors=infrastructure_errors,
+                complete=(infrastructure_errors == 0 and passed >= 0
+                    and discovered == passed + failures + case_errors + skipped + todo))
+            with pathlib.Path(report).open('x', encoding='utf-8') as f:
+                json.dump(data, f)
+            sys.exit(0 if result.wasSuccessful() and infrastructure_errors == 0 else 1)
+            """;
+
+    static TestCounts unittestReport(String json) {
+        try {
+            var data = JSON.reader().with(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                    .with(com.fasterxml.jackson.core.JsonParser.Feature.STRICT_DUPLICATE_DETECTION).readTree(json);
+            for (String field : List.of("discovered", "passed", "failed", "skipped", "todo", "cancelled", "infrastructureErrors")) {
+                var value = data.path(field);
+                if (!value.isIntegralNumber() || !value.canConvertToInt() || value.asInt() < 0) return null;
+            }
+            if (!data.path("complete").isBoolean()) return null;
+            long discovered = data.path("discovered").asLong(), passed = data.path("passed").asLong(),
+                    failed = data.path("failed").asLong(), skipped = data.path("skipped").asLong(),
+                    todo = data.path("todo").asLong(), cancelled = data.path("cancelled").asLong();
+            if (!data.path("complete").asBoolean()) return new TestCounts(null, passed, failed, null, null, null);
+            if (data.path("infrastructureErrors").asLong() != 0 || discovered != passed + failed + skipped + todo + cancelled) return null;
+            return new TestCounts(discovered, passed, failed, skipped, todo, cancelled);
+        } catch (IOException invalid) { return null; }
     }
 
     private static final String PYTHON_SYNTAX = """
@@ -263,38 +324,42 @@ final class ProjectModules {
                     : List.of(node.toString(), npmCli.toString(), "--offline", "test");
             var scripts = JSON.readTree(manifest.toFile()).path("scripts");
             String declared = scripts.path("test").asText("").strip();
-            boolean nativeRunner = declared.matches("node\\s+--test(?:\\s.*)?");
-            var tests = ModuleProcess.run(root, out, "npm-test", args, bin);
-            // A child Windows shell sometimes loses Node's PATH even though the native runner is available.
-            // Only fall back for a plain declared node --test invocation without npm lifecycle hooks.
-            if (ModuleProcess.WINDOWS && !tests.ok()
-                    && tests.output().contains("'node' is not recognized")) {
-                if (scripts.path("pretest").asText("").isBlank() && scripts.path("posttest").asText("").isBlank()
-                        && declared.matches("node --test(?: (?:--test-reporter=(?:tap|spec)|[A-Za-z0-9_./-]+))*")) {
-                    var direct = new ArrayList<String>();
-                    direct.add(node.toString());
-                    direct.add("--test");
-                    String[] parts = declared.split(" ");
-                    boolean local = true;
-                    for (int i = 2; i < parts.length; i++) {
-                        if (parts[i].matches("--test-reporter=(?:tap|spec)")) {
-                            direct.add(parts[i]);
-                            continue;
-                        }
-                        Path item = root.resolve(parts[i]).normalize();
-                        if (parts[i].startsWith("-") || !item.startsWith(root) || !Files.isRegularFile(item)) {
-                            local = false;
-                            break;
-                        }
-                        direct.add(parts[i]);
-                    }
-                    if (local) {
-                        var checked = ModuleProcess.run(root, out, "node-test-direct", direct, bin);
-                        return nodeTestResult(checked, "Node.js tests (direct runner fallback)", true);
-                    }
-                }
+            // An exact reviewed Vitest run with no lifecycle hooks can keep the installed
+            // project version and add only its native JSON reporter. No package manager installs.
+            if (declared.equals("vitest run") && scripts.path("pretest").asText("").isBlank()
+                    && scripts.path("posttest").asText("").isBlank()) {
+                return vitestTests(root, out, node);
             }
-            return nodeTestResult(tests, "npm test", nativeRunner);
+            // Only direct built-in Node test invocations without lifecycle hooks establish
+            // trusted native console evidence. Arbitrary npm scripts still run, but never certify.
+            if (scripts.path("pretest").asText("").isBlank() && scripts.path("posttest").asText("").isBlank()
+                    && declared.matches("node --test(?: (?:--test-reporter=(?:tap|spec)|[A-Za-z0-9_./-]+))*")) {
+                var direct = new ArrayList<String>();
+                direct.add(node.toString());
+                direct.add("--test");
+                String[] parts = declared.split(" ");
+                boolean local = true;
+                for (int i = 2; i < parts.length; i++) {
+                    if (parts[i].matches("--test-reporter=(?:tap|spec)")) { direct.add(parts[i]); continue; }
+                    Path item = root.resolve(parts[i]).normalize();
+                    if (parts[i].startsWith("-") || !item.startsWith(root) || !Files.isRegularFile(item)) {
+                        local = false;
+                        break;
+                    }
+                    direct.add(parts[i]);
+                }
+                if (local) return nodeTestResult(ModuleProcess.run(root, out, "node-test-direct", direct, bin),
+                        "Node.js tests (direct runner fallback)", true);
+            }
+            // A simple single-command Node expression can be run exactly without shell expansion.
+            // Its process result is still not evidence of a test, even when it prints counters.
+            var expression = Pattern.compile("^node -e \"([^\\\"%!?^\\r\\n]+)\"$").matcher(declared);
+            if (scripts.path("pretest").asText("").isBlank() && scripts.path("posttest").asText("").isBlank()
+                    && expression.matches())
+                return nodeTestResult(ModuleProcess.run(root, out, "node-custom", List.of(node.toString(), "-e", expression.group(1)), bin),
+                        "npm test", false);
+            var tests = ModuleProcess.run(root, out, "npm-test", args, bin);
+            return nodeTestResult(tests, "npm test", false);
         }
         if (!fallback) return new TestResult("skip", "TypeScript tests", true,
                 "No npm test script configured. The compiler check still ran.", 0);
@@ -314,35 +379,99 @@ final class ProjectModules {
             + "\\1\\h+todo\\h+(\\d+)\\h*$");
 
     static TestResult nodeTestResult(ModuleProcess.Outcome tests, String name, boolean nativeRunner) {
-        if (!tests.ok()) return tests.result("unit", name);
+        if (!nativeRunner) {
+            String log = tests.output().toLowerCase(Locale.ROOT);
+            if (!tests.ok() && (log.contains("is not recognized as an internal or external command")
+                    || log.matches("(?s).*sh: [^\\r\\n]+: not found.*"))) {
+                tests = new ModuleProcess.Outcome(tests.exit(), tests.log(), tests.output(), tests.millis(),
+                        ExecutionEvidence.ExecutionStatus.FAILED_TO_START, tests.logSha256());
+            }
+            return tests.nativeResult("npm", name, null, "Configured npm script has no recognized native test evidence.", false);
+        }
         String plain = tests.output().replaceAll("\\x1B\\[[0-?]*[ -/]*[@-~]", "");
         var matches = NODE_SUMMARY.matcher(plain);
         java.util.regex.MatchResult summary = null;
         while (matches.find()) summary = matches.toMatchResult();
-        if (summary == null) {
-            return nativeRunner ? tests.skipped(name, "No supported Node test summary; execution count unverified.")
-                    : tests.result("unit", name);
+        TestCounts counts = null;
+        if (summary != null) {
+            try {
+                long discovered = Long.parseLong(summary.group(2));
+                long passed = Long.parseLong(summary.group(3));
+                long failed = Long.parseLong(summary.group(4));
+                long cancelled = Long.parseLong(summary.group(5));
+                long skipped = Long.parseLong(summary.group(6));
+                long todo = Long.parseLong(summary.group(7));
+                long sum = Math.addExact(Math.addExact(passed, failed),
+                        Math.addExact(Math.addExact(cancelled, skipped), todo));
+                if (sum == discovered) counts = new TestCounts(discovered, passed, failed, skipped, todo, cancelled);
+            } catch (NumberFormatException | ArithmeticException invalidCount) { /* unverified native counts */ }
         }
-        try {
-            long discovered = Long.parseLong(summary.group(2));
-            long passed = Long.parseLong(summary.group(3));
-            long failed = Long.parseLong(summary.group(4));
-            long cancelled = Long.parseLong(summary.group(5));
-            long skipped = Long.parseLong(summary.group(6));
-            long todo = Long.parseLong(summary.group(7));
-            if (failed > 0 || cancelled > 0) {
-                return new TestResult("unit", name, false, "Node summary reports failed or cancelled tests (log: "
-                        + tests.log().getFileName() + ")", tests.millis());
-            }
-            if (discovered == 0) return tests.skipped(name, "No tests discovered.");
-            if (passed == 0) return tests.skipped(name, "No passing tests executed (all skipped or todo).");
-            if (passed > discovered || skipped > discovered - passed || todo != discovered - passed - skipped) {
-                return tests.skipped(name, "Node summary counts are inconsistent; execution count unverified.");
-            }
-        } catch (NumberFormatException invalidCount) {
-            return tests.skipped(name, "Node test summary has an invalid count; execution count unverified.");
+        String reason = counts == null ? "No supported complete Node test summary; execution count unverified."
+                : counts.discovered() == 0 ? "No tests discovered."
+                : counts.knownIncomplete() ? "Node reported skipped, TODO or cancelled cases; incomplete."
+                : "Native test counts observed.";
+        TestResult row = tests.nativeResult("node", name, counts, reason, false);
+        // The native harness counts a crashing test file as a failed child process even
+        // if loading it failed before any registered test callback could execute.
+        if (counts != null && Long.valueOf(0).equals(counts.passed()) && counts.hasFailures()
+                && unexecutedNodeFailures(plain) >= counts.failed()) {
+            var evidence = row.executionEvidence();
+            return new TestResult(row.kind(), row.name(), row.passed(), row.detail(), row.millis(),
+                    new ExecutionEvidence(evidence.executionStatus(), ExecutionEvidence.VerificationStatus.UNVERIFIED,
+                    "node", counts, false, "Native test file failed before case execution was confirmed.",
+                    evidence.logPath(), evidence.logSha256(), evidence.exitCode(), evidence.nativeReports()));
         }
-        return tests.result("unit", name);
+        return row;
+    }
+
+    /** File-loader failures and pre-aborted signals may masquerade as a failed test case.
+     * Count only unambiguous diagnostics; never discard a separate observed case. */
+    private static long unexecutedNodeFailures(String output) {
+        long found = 0;
+        var files = Pattern.compile("(?ms)^not ok [^\\r\\n]+\\R(?:(?!^not ok |^ok |^1\\.\\.).)*?"
+                + "failureType: 'testCodeFailure'\\R\\h*exitCode: [^\\r\\n]+").matcher(output);
+        while (files.find()) found++;
+        var spec = Pattern.compile("(?m)^test at [^\\r\\n]+:1:1\\R[^\\r\\n]*\\R\\h*'test failed'").matcher(output);
+        while (spec.find()) found++;
+        var aborted = Pattern.compile("(?ms)^not ok [^\\r\\n]+\\R(?:(?!^not ok |^ok |^1\\.\\.).)*?"
+                + "AbortSignal\\.abort \\(node:internal/abort_controller:[^\\r\\n]+\\R"
+                + "\\h*Object\\.<anonymous> \\([^\\r\\n]+").matcher(output);
+        while (aborted.find()) found++;
+        // The spec reporter prints the same pre-abort creation stack in its failure section.
+        var specAbort = Pattern.compile("(?m)^\\h*AbortError:[^\\r\\n]*\\R"
+                + "\\h*at new DOMException[^\\r\\n]*\\R"
+                + "\\h*at AbortSignal\\.abort \\(node:internal/abort_controller:[^\\r\\n]+\\R"
+                + "\\h*at Object\\.<anonymous> \\([^\\r\\n]+").matcher(output);
+        while (specAbort.find()) found++;
+        return found;
+    }
+
+    static TestResult vitestTests(Path root, Path out, Path node) throws Exception {
+        Path modules = root.resolve("node_modules");
+        Path packageRoot = modules.resolve("vitest");
+        Path manifest = packageRoot.resolve("package.json");
+        if (!Files.isRegularFile(manifest)) return new TestResult("skip", "Vitest tests", true,
+                "Project-local Vitest is not installed; no downloads or upgrades attempted.", 0);
+        var pkg = JSON.readTree(manifest.toFile());
+        String version = pkg.path("version").asText("");
+        String entry = pkg.path("bin").isTextual() ? pkg.path("bin").asText("") : pkg.path("bin").path("vitest").asText("");
+        Path cli = packageRoot.resolve(entry).normalize();
+        if (!pkg.path("name").asText().equals("vitest") || version.isBlank() || entry.isBlank()
+                || !Files.isRegularFile(cli) || !cli.startsWith(packageRoot)
+                || !packageRoot.toRealPath().startsWith(modules.toRealPath())
+                || !cli.toRealPath().startsWith(packageRoot.toRealPath())) {
+            return new TestResult("skip", "Vitest tests", true, "Installed Vitest entry point could not be verified.", 0);
+        }
+        Path report = out.resolve("vitest-current.json");
+        long started = System.currentTimeMillis();
+        var tests = ModuleProcess.run(root, out, "vitest-test", List.of(node.toString(), cli.toString(),
+                "run", "--reporter=json", "--outputFile=" + report.toString()), node.getParent());
+        var captured = NativeReportEvidence.fresh(out, f -> f.equals(report), Map.of(), started,
+                out.resolve("vitest-evidence"), "vitest");
+        var counts = NativeReportEvidence.sum(captured);
+        return tests.nativeResult("vitest", "Vitest tests (" + version + ")", counts,
+                "Project-local Vitest " + version + " JSON report; missing or skipped cases are incomplete.", false)
+                .withReports(captured);
     }
 
     private static Path findNpmCli(Path bin) {

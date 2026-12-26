@@ -142,20 +142,34 @@ async function renderDetail(id) {
   } catch (e) { $("detail-error").textContent = "Could not decrypt result. Check the shared job key."; }
   $("log").textContent = log || (job.state === "queued" ? "Waiting for the local runner…" : job.state === "interrupted" ? "The service restarted while this check was running." : "Waiting for runner output…");
 }
+function displayStatus(item) {
+  // Legacy result.kind is authoritative for old reports; skip can be passed=true.
+  if (item.status === "fail") return "FAIL";
+  if (item.status === "skip" || item.kind === "skip") return "SKIP";
+  if (item.status === "review" || item.kind === "review") return "REVIEW";
+  if (item.passed === false) return "FAIL";
+  const verification = item.executionEvidence?.verificationStatus;
+  if (["INCOMPLETE", "UNVERIFIED", "UNKNOWN", "REVIEW", "BLOCKED"].includes(verification)) return verification;
+  if (item.kind === "unit" && !item.executionEvidence) return "UNVERIFIED";
+  return item.status === "pass" || item.passed === true ? "PASS" : "UNVERIFIED";
+}
 function renderReport(result) {
   const box = $("results"), list = $("result-list"); box.classList.remove("hidden"); list.replaceChildren();
   const report = result.report;
   if (report && Array.isArray(report.results)) {
     for (const item of report.results) {
-      const row = document.createElement("div"); row.className = "result-row" + (item.passed ? "" : " failed");
-      appendText(row,"strong",(item.passed ? "PASS · " : "FAIL · ") + (item.name || item.kind || "check"));
+      const status = displayStatus(item);
+      const row = document.createElement("div"); row.className = "result-row" + (status === "FAIL" ? " failed" : "");
+      appendText(row,"strong",status + ": " + (item.name || item.kind || "check"));
       appendText(row,"div",item.detail || "", "detail"); list.appendChild(row);
     }
     lastReport = report;
   } else {
     appendText(list,"p",result.reportMessage || result.error || "No JSON report was produced.","hint"); lastReport = report || null;
   }
-  $("exit-code").textContent = "Runner exit code: " + result.exitCode;
+  $("exit-code").textContent = "Verification exit code: " + result.exitCode +
+    (Number.isInteger(result.processExitCode) && result.processExitCode !== result.exitCode ?
+      " | Process exit code: " + result.processExitCode : "");
 }
 
 $("kind").addEventListener("change",showKind);

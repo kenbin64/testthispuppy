@@ -29,7 +29,7 @@ final class UnitCaseChecks {
             const fs = require('node:fs');
             const assert = require('node:assert/strict');
             const util = require('node:util');
-            const [source, exportName, dataPath, resultPath, startedPath] = process.argv.slice(2);
+            const [source, exportName, dataPath, resultPath, startedPath, timeoutMillis] = process.argv.slice(2);
             function describe(value) {
               return util.inspect(value, { depth: 8, maxArrayLength: 100, maxStringLength: 3000,
                 breakLength: Infinity, getters: false, customInspect: false }).slice(0, 9000);
@@ -49,12 +49,14 @@ final class UnitCaseChecks {
                 if (typeof fn !== 'function') return result('skip', 'Requested export is not a function');
               } catch (error) { return result('skip', 'Could not load reviewed module: ' + describe(error)); }
               fs.writeFileSync(startedPath, 'started', {flag:'wx'});
+              // Native timer exits normally for asynchronous timeouts; JVM watchdog handles synchronous hangs.
+              const timer = setTimeout(() => result('timeout', 'Requested case timeout elapsed before a comparison.'), Number(timeoutMillis));
               let actual, thrown = false, errorMessage;
               try { actual = await fn(...c.args); }
               catch (error) {
                 thrown = true;
                 errorMessage = error instanceof Error ? error.message : String(error);
-              }
+              } finally { clearTimeout(timer); }
               if (Object.hasOwn(c, 'expectedError')) {
                 const pass = thrown && errorMessage.includes(c.expectedError);
                 return result(pass ? 'pass' : 'fail', 'expected thrown error containing ' + describe(c.expectedError)
@@ -128,7 +130,7 @@ final class UnitCaseChecks {
             Path runner = Files.writeString(temporary.resolve("runner.cjs"), RUNNER, StandardCharsets.UTF_8);
             for (int i = 0; i < plan.cases().size(); i++) {
                 Case test = plan.cases().get(i);
-                results.add(runCase(plan, test, temporary, runner, i));
+                results.add(runCase(plan, test, temporary, runner, i, out));
             }
         } catch (IOException e) {
             for (int i = results.size(); i < plan.cases().size(); i++)
@@ -140,7 +142,7 @@ final class UnitCaseChecks {
         return List.copyOf(results);
     }
 
-    private static TestResult runCase(Plan plan, Case test, Path temporary, Path runner, int i) {
+    private static TestResult runCase(Plan plan, Case test, Path temporary, Path runner, int i, Path out) {
         long start = System.nanoTime();
         Path data = temporary.resolve("case-" + i + ".json");
         Path receipt = temporary.resolve("result-" + i + ".json");
@@ -153,7 +155,8 @@ final class UnitCaseChecks {
             else json.set("expected", test.expected());
             Files.writeString(data, JSON.writeValueAsString(json), StandardCharsets.UTF_8);
             ProcessBuilder builder = new ProcessBuilder("node", runner.toString(), plan.file().toString(),
-                    plan.exportName(), data.toString(), receipt.toString(), started.toString());
+                    plan.exportName(), data.toString(), receipt.toString(), started.toString(),
+                    Long.toString(TimeUnit.SECONDS.toMillis(TIMEOUT_SECONDS)));
             builder.directory(plan.root().toFile());
             builder.environment().remove("NODE_OPTIONS");
             builder.environment().remove("NODE_PATH");
@@ -161,31 +164,50 @@ final class UnitCaseChecks {
             builder.redirectError(ProcessBuilder.Redirect.DISCARD);
             child = builder.start();
             child.getOutputStream().close();
-            if (!child.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
-                boolean invoked = Files.exists(started);
-                return row(test, invoked ? "fail" : "skip",
-                        invoked ? "Function exceeded case timeout; expected " + expectation(test)
-                                : "Module could not be loaded within timeout.", start);
+            if (!child.waitFor(TIMEOUT_SECONDS + 1, TimeUnit.SECONDS)) {
+                return incompleteCase(test, ExecutionEvidence.ExecutionStatus.TIMED_OUT,
+                        "Timed out before a bounded expected-value comparison was recorded.", start, false);
             }
-            if (!Files.isRegularFile(receipt) || Files.size(receipt) > MAX_RECEIPT) {
+            if (!Files.isRegularFile(receipt) || Files.size(receipt) > MAX_RECEIPT || child.exitValue() != 0) {
                 boolean invoked = Files.exists(started);
-                return row(test, invoked ? "fail" : "skip",
-                        "Node exited without a bounded result; expected " + expectation(test), start);
+                return incompleteCase(test, ExecutionEvidence.ExecutionStatus.COMPLETED,
+                        "Node exited without a bounded result; expected " + expectation(test), start, invoked);
             }
-            JsonNode result = JSON.readTree(receipt.toFile());
+            byte[] bytes = Files.readAllBytes(receipt);
+            JsonNode result = JSON.readTree(bytes);
             String status = result.path("status").asText();
-            if (!Set.of("pass", "fail", "skip").contains(status))
-                return row(test, "skip", "Invalid unit result protocol.", start);
-            return row(test, status, result.path("detail").asText(), start);
+            if (!Set.of("pass", "fail", "skip", "timeout").contains(status) || !result.path("detail").isTextual())
+                return incompleteCase(test, ExecutionEvidence.ExecutionStatus.COMPLETED, "Invalid unit result protocol.", start, false);
+            Files.createDirectories(out);
+            Path captured = out.resolve("unit-case-" + i + "-" + java.util.UUID.randomUUID() + ".json");
+            Files.write(captured, bytes, java.nio.file.StandardOpenOption.CREATE_NEW);
+            if ("skip".equals(status) || "timeout".equals(status)) {
+                var lifecycle = "timeout".equals(status) ? ExecutionEvidence.ExecutionStatus.TIMED_OUT : ExecutionEvidence.ExecutionStatus.BLOCKED;
+                String detail = result.path("detail").asText();
+                var evidence = new ExecutionEvidence(lifecycle, ExecutionEvidence.VerificationStatus.UNVERIFIED, "unit-assertion",
+                        TestCounts.unknown(), false, detail, null, null, child.exitValue(),
+                        java.util.Map.of(captured.toAbsolutePath().toString(), HeadlessRun.sha256(bytes)));
+                return new TestResult("skip", test.name(), true, detail,
+                        TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start), evidence);
+            }
+            boolean pass = "pass".equals(status);
+            String detail = result.path("detail").asText();
+            var evidence = ExecutionEvidence.legacy("unit-assertion", pass, detail);
+            evidence = new ExecutionEvidence(evidence.executionStatus(), evidence.verificationStatus(), evidence.runner(),
+                    evidence.counts(), true, detail, null, null, child.exitValue(),
+                    java.util.Map.of(captured.toAbsolutePath().toString(), HeadlessRun.sha256(bytes)));
+            return new TestResult("unit", test.name(), pass, detail,
+                    TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start), evidence);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return row(test, "skip", "Unit case interrupted.", start);
+            return incompleteCase(test, ExecutionEvidence.ExecutionStatus.BLOCKED, "Unit case interrupted.", start, false);
         } catch (IOException e) {
-            return row(test, "skip", "Unit runner unavailable: " + e.getMessage(), start);
+            return incompleteCase(test, ExecutionEvidence.ExecutionStatus.FAILED_TO_START,
+                    "Unit runner unavailable: " + e.getMessage(), start, false);
         } finally {
             if (child != null && child.isAlive()) {
-                child.descendants().forEach(ProcessHandle::destroyForcibly);
-                child.destroyForcibly();
+                ModuleProcess.stop(child);
+
             }
         }
     }
@@ -195,9 +217,12 @@ final class UnitCaseChecks {
         return expected.length() <= 1000 ? expected : expected.substring(0, 1000) + "...";
     }
 
-    private static TestResult row(Case test, String status, String detail, long start) {
-        return new TestResult("skip".equals(status) ? "skip" : "unit", test.name(), !"fail".equals(status),
-                detail, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start));
+    private static TestResult incompleteCase(Case test, ExecutionEvidence.ExecutionStatus execution,
+                                             String detail, long start, boolean failedProcess) {
+        var evidence = new ExecutionEvidence(execution, ExecutionEvidence.VerificationStatus.UNVERIFIED,
+                "unit-assertion", TestCounts.unknown(), false, detail, null, null, null);
+        return new TestResult(failedProcess ? "unit" : "skip", test.name(), !failedProcess, detail,
+                TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start), evidence);
     }
 
     private static void clean(Path temporary) {

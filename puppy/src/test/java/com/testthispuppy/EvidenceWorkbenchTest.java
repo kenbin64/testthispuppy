@@ -91,8 +91,8 @@ class EvidenceWorkbenchTest {
     @Test
     void reviewRowsRemainSeparateWhenImportedOrSaved(@TempDir Path folder) throws Exception {
         var store = new EvidenceStore(folder.resolve("evidence-review"));
-        var rows = List.of(new TestResult("unit", "verified", true, "pass", 0),
-                new TestResult("review", "uncertain", true, "ambiguous", 0));
+        var rows = List.of(new TestResult("unit-assertion", "verified", true, "pass", 0),
+                new TestResult("review", "uncertain", true, "ambiguous", 0), new TestResult("unit", "opaque", true, "unknown", 0));
         Path report = folder.resolve("review-report.json");
         Reporter.write(rows, report);
         store.importReport(java.nio.file.Files.readString(report));
@@ -103,6 +103,7 @@ class EvidenceWorkbenchTest {
             assertEquals(1, totals.path("passed").asInt());
             assertEquals(0, totals.path("failed").asInt());
             assertEquals(1, totals.path("review").asInt());
+            assertEquals(1, totals.path("skipped").asInt());
         }
     }
 }

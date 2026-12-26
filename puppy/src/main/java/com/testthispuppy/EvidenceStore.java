@@ -42,7 +42,7 @@ final class EvidenceStore {
     }
 
     void saveReport(List<TestResult> rows) throws IOException, SQLException {
-        long skipped = rows.stream().filter(r -> r.passed() && r.kind().equals("skip")).count();
+        long skipped = rows.stream().filter(Reporter::skipped).count();
         long failed = rows.stream().filter(r -> !r.passed()).count();
         long review = rows.stream().filter(r -> r.passed() && r.kind().equals("review")).count();
         String totals = JSON.writeValueAsString(java.util.Map.of("passed", rows.size() - failed - skipped - review,
@@ -84,7 +84,11 @@ final class EvidenceStore {
                     throw new IllegalArgumentException("Inconsistent review row.");
                 status = "review";
             } else {
-                status = !ok ? "fail" : kind.equals("skip") ? "skip" : "pass";
+                String evidence = row.path("executionEvidence").path("verificationStatus").asText();
+                boolean typedSkip = java.util.Set.of("UNVERIFIED", "INCOMPLETE").contains(evidence)
+                        && "skip".equals(row.path("status").asText()) && !ok;
+                // Older exports stored skips as passed=true; current exports do not.
+                status = typedSkip || kind.equals("skip") ? "skip" : !ok ? "fail" : "pass";
             }
             if (row.has("status") && (!row.path("status").isTextual() || !status.equals(row.path("status").asText()))) {
                 throw new IllegalArgumentException("Inconsistent report row.");

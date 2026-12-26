@@ -111,3 +111,23 @@ test('approved project-local exact Stylelint version interprets native-shaped re
  const result=runApprovedLint(p,p.approvalSha256);assert.equal(result.status,'native-lint-findings');assert.equal(result.errors,1);
  write(src,'ok');const q=proposeLintRun(r,'stylelint','16.0.0',src,cfg,c);assert.equal(runApprovedLint(q,q.approvalSha256).status,'native-lint-clean');
 });
+
+test('actual counterfeit npm TAP stdout and partial native cases never certify a pass',()=>{
+ const r=tmp();
+ const fake="# tests 1\n# suites 0\n# pass 1\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 1";
+ // Shell built-ins really emit the counterfeit lines, with no dependency on child PATH.
+ const command=process.platform==='win32'?fake.split('\n').map(line=>'echo '+line).join('&&')
+   :"printf '%s\\n' "+fake.split('\n').map(line=>"'"+line+"'").join(' ');
+ pkg(r,{scripts:{test:command}});
+ const plan=proposeTest(r);const receipt=runApprovedTest(plan,plan.approvalSha256);
+ assert.equal(receipt.exitCode,0,JSON.stringify(receipt));
+ assert.match(receipt.stdout,/# tests 1/);
+ assert.equal(receipt.status,'exit-zero-test-count-unverified',JSON.stringify(receipt));
+ const partial=tmp();
+ pkg(partial,{scripts:{test:'node --test fixture.test.cjs'}});
+ write(path.join(partial,'fixture.test.cjs'),"const {test}=require('node:test');test('pass',()=>{});test.skip('skip',()=>{});");
+ const validPlan=proposeTest(partial);const partialReceipt=runApprovedTest(validPlan,validPlan.approvalSha256);
+ assert.equal(partialReceipt.exitCode,0,JSON.stringify(partialReceipt));
+ assert.match(partialReceipt.stdout,/# skipped 1/);
+ assert.equal(partialReceipt.status,'exit-zero-test-count-unverified',JSON.stringify(partialReceipt));
+});

@@ -2,7 +2,7 @@
   "name": "testthispuppy",
   "displayName": "TestThisPuppy",
   "description": "Run the local deterministic TestThisPuppy suite and review its evidence in VS Code.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "TestThisPuppy",
   "license": "MIT",
   "engines": {

@@ -51,9 +51,9 @@ test('actual incomplete and fail outcomes are distinct', () => {
   const fail = {...good,exitCode:1,outcome:'failed',passed:0,failed:1,rows:[{status:'fail'}]};
   assert.equal(core.validateResult(review,{code:3},hash,request),review);
   assert.equal(core.validateResult(fail,{code:1},hash,request),fail);
-  assert.match(core.summarize(review),/Incomplete \/ review.*review 1/);
-  assert.match(core.summarize(fail),/Observed check failure.*failed 1/);
-  assert.match(core.summarize(good),/Source-only evidence; no behavior verified/);
+  assert.match(core.summarize(review),/Incomplete \/ unverified.*review 1/);
+  assert.match(core.summarize(fail),/Reported check failure.*failed 1/);
+  assert.match(core.summarize(good),/No confirmed test execution/);
 });
 
 test('diagnostic location respects scope and actual reported lines', async () => {
@@ -69,4 +69,110 @@ test('diagnostic location respects scope and actual reported lines', async () =>
   assert.deepEqual(await core.findingLocation({source:file,line:1,column:3,status:'fail'},req),
     {file:await fs.realpath(file),line:0,column:2,reportedColumn:true});
   assert.equal((await core.findingLocation({source:file,line:1,status:'review'},req)).reportedColumn,false);
+});
+
+const blankCounts = Object.freeze({discovered:null,passed:null,failed:null,skipped:null,todo:null,cancelled:null});
+function evidence(overrides={}) {
+  return {executionStatus:'COMPLETED',verificationStatus:'VERIFIED',runner:'static',
+    counts:{...blankCounts},confirmedTestsExecuted:false,reason:'Fixture evidence',...overrides};
+}
+function newer(rows, overrides={}) { return {...good,rows,verificationStatus:'VERIFIED',...overrides}; }
+function row(status, executionEvidence) { return {status,name:'fixture',executionEvidence}; }
+
+test('structured static verification never implies a test case', () => {
+  const r=newer([row('pass',evidence())]);
+  const item=core.rowPresentation(r.rows[0],r);
+  assert.equal(item.icon,'pass');
+  assert.match(item.label,/verified check \(not test cases\)/);
+  assert.match(core.summarize(r,request),/Selected checks verified.*No confirmed test execution/);
+  assert.doesNotMatch(core.summarize(r,request),/tests passed/i);
+  const project=core.makeRequest('project',path.resolve('fixture'),{workspaceTrusted:true,executionApproved:true,checks:['unit']});
+  assert.match(core.summarize(r,project),/Incomplete \/ unverified/);
+});
+
+test('native counts displayed verbatim: verified, skipped, failed, and unknown', () => {
+  const completed=evidence({runner:'pytest',confirmedTestsExecuted:true,
+    counts:{discovered:3,passed:3,failed:0,skipped:0,todo:null,cancelled:null}});
+  const r=newer([row('pass',completed)],{behaviorTestsExecuted:true});
+  const item=core.rowPresentation(r.rows[0],r);
+  assert.equal(item.icon,'pass');
+  assert.match(item.description,/passed 3.*todo unknown/);
+  assert.match(item.detail,/Individual assertion execution confirmed: unknown/);
+  assert.match(core.summarize(r),/1 evidence row\(s\) report confirmed test execution/);
+  const partial=evidence({runner:'pytest',verificationStatus:'INCOMPLETE',confirmedTestsExecuted:true,
+    counts:{discovered:3,passed:2,failed:0,skipped:1,todo:null,cancelled:null}});
+  const a=newer([row('skip',partial)],{exitCode:3,outcome:'incomplete',verificationStatus:'INCOMPLETE',behaviorTestsExecuted:true});
+  assert.notEqual(core.rowPresentation(a.rows[0],a).icon,'pass');
+  assert.match(core.summarize(a),/Incomplete \/ unverified/);
+  const failed=evidence({runner:'pytest',verificationStatus:'FAILED',confirmedTestsExecuted:true,
+    counts:{discovered:3,passed:1,failed:1,skipped:1,todo:0,cancelled:0}});
+  const b=newer([row('fail',failed)],{exitCode:1,outcome:'failed',verificationStatus:'FAILED',behaviorTestsExecuted:true});
+  assert.equal(core.rowPresentation(b.rows[0],b).confirmedFailure,true);
+  assert.match(core.rowPresentation(b.rows[0],b).label,/confirmed test failure/);
+});
+
+test('nonzero process exit alone never creates confirmed assertion or draft', () => {
+  const failed=evidence({runner:'npm',verificationStatus:'UNVERIFIED',confirmedTestsExecuted:false});
+  const r=newer([row('fail',failed)],{exitCode:1,outcome:'failed',verificationStatus:'FAILED'});
+  const item=core.rowPresentation(r.rows[0],r);
+  assert.equal(item.confirmedFailure,false);
+  assert.equal(item.confirmedTestsExecuted,false);
+  assert.notEqual(item.icon,'pass');
+  assert.match(core.summarize(r),/Reported check failure.*No confirmed test execution/);
+  for(const status of ['FAILED_TO_START','TIMED_OUT','BLOCKED','UNKNOWN']) {
+    const problem=newer([row('review',evidence({runner:'node',executionStatus:status,verificationStatus:'UNVERIFIED'}))],
+      {exitCode:3,outcome:'incomplete',verificationStatus:'UNVERIFIED'});
+    assert.match(core.rowPresentation(problem.rows[0],problem).label,/not verified/);
+    assert.equal(core.rowPresentation(problem.rows[0],problem).confirmedFailure,false);
+  }
+});
+
+test('contradictory, absent, malformed and legacy evidence cannot turn green', () => {
+  const samples=[
+    row('pass',evidence({confirmedTestsExecuted:true})),
+    row('pass',evidence({counts:{...blankCounts,passed:5}})),
+    row('pass',evidence({counts:{...blankCounts,passed:2,failed:1},confirmedTestsExecuted:true})),
+    row('pass',evidence({counts:{...blankCounts,skipped:1}})),
+    row('pass',evidence({counts:{...blankCounts,passed:-1}})),
+    row('pass',evidence({counts:{...blankCounts,passed:2,failed:0,skipped:0},confirmedTestsExecuted:true})),
+    {status:'pass'}
+  ];
+  for(const sample of samples) {
+    const r=newer([sample]);
+    assert.notEqual(core.rowPresentation(sample,r).icon,'pass');
+    assert.match(core.summarize(r),/Incomplete \/ unverified/);
+  }
+  assert.equal(core.rowPresentation(good.rows[0],good).icon,'warning');
+  assert.match(core.summarize(good),/Legacy selected checks passed; structured evidence unavailable/);
+  const source={status:'fail',locationKind:'source-diagnostic',source:'f.js',line:1};
+  assert.equal(core.rowPresentation(source,good).confirmedFailure,true);
+  assert.equal(core.rowPresentation({status:'fail'},good).confirmedFailure,false);
+});
+
+test('timeout can retain partial test evidence but not a green verification', () => {
+  const timed=evidence({runner:'pytest',executionStatus:'TIMED_OUT',verificationStatus:'UNVERIFIED',
+    confirmedTestsExecuted:true,counts:{discovered:5,passed:2,failed:0,skipped:null,todo:null,cancelled:null}});
+  const t=newer([row('review',timed)],{exitCode:3,outcome:'incomplete',verificationStatus:'UNVERIFIED',behaviorTestsExecuted:true});
+  const view=core.rowPresentation(t.rows[0],t);
+  assert.equal(view.confirmedTestsExecuted,true);
+  assert.equal(view.confirmedFailure,false);
+  assert.notEqual(view.icon,'pass');
+  assert.match(view.label,/timed out/);
+  assert.match(core.summarize(t),/Incomplete \/ unverified/);
+  const contradiction=newer([row('pass',evidence({runner:'pytest',confirmedTestsExecuted:true,
+    counts:{...blankCounts,discovered:1,passed:3,failed:0}}))],{behaviorTestsExecuted:true});
+  assert.notEqual(core.rowPresentation(contradiction.rows[0],contradiction).icon,'pass');
+});
+test('new detailed source findings inherit a corroborated source failure, not test execution', () => {
+  const finding={status:'fail',kind:'finding',locationKind:'source-diagnostic',source:'fixture.js',line:1,name:'parse error'};
+  const parent={status:'fail',kind:'code',executionEvidence:evidence({runner:'code',verificationStatus:'FAILED'})};
+  const report=newer([parent,finding],{exitCode:1,outcome:'failed',verificationStatus:'FAILED'});
+  const view=core.rowPresentation(finding,report);
+  assert.equal(view.icon,'error');
+  assert.equal(view.confirmedFailure,true);
+  assert.equal(view.confirmedTestsExecuted,false);
+  assert.match(view.label,/observed source diagnostic/);
+  assert.notEqual(core.rowPresentation(finding,newer([finding])).icon,'error');
+  const runner={status:'fail',kind:'unit',executionEvidence:evidence({runner:'npm',verificationStatus:'UNVERIFIED'})};
+  assert.equal(core.rowPresentation(finding,newer([runner,finding])).confirmedFailure,false);
 });

@@ -24,6 +24,7 @@ final class WebDebugSession implements AutoCloseable {
     private ObjectNode current = blank("stopped", "No debugging session");
     private Process process;
     private BufferedWriter commands;
+    private Thread collector;
 
     private static ObjectNode blank(String status, String message) {
         ObjectNode state = JSON.createObjectNode();
@@ -81,7 +82,9 @@ final class WebDebugSession implements AutoCloseable {
             var command = new java.util.ArrayList<>(invocation);
             command.addAll(List.of(helper.toString(), root.toString(), source.toString(), Integer.toString(line), mode));
             ProcessBuilder builder = new ProcessBuilder(command);
-            builder.directory(root.toFile());
+            // The C# controller uses absolute paths and must not lock the project before validation.
+            // NetCoreDbg and its actual debuggee still receive the selected project as their cwd.
+            builder.directory(filename.endsWith(".cs") ? helper.getParent().toFile() : root.toFile());
             for (String key : List.of("NODE_OPTIONS","NODE_PATH","PYTHONPATH","PYTHONHOME","JAVA_TOOL_OPTIONS","JDK_JAVA_OPTIONS","_JAVA_OPTIONS","CLASSPATH")) builder.environment().remove(key);
             builder.redirectErrorStream(true);
             process = builder.start();
@@ -95,6 +98,7 @@ final class WebDebugSession implements AutoCloseable {
         current.put("source", source.toString());
         current.put("line", line);
         Thread reader = new Thread(() -> collect(running, helper), "ttp-runtime-debugger");
+        collector = reader;
         reader.setDaemon(true);
         reader.start();
         return state();
@@ -142,25 +146,42 @@ final class WebDebugSession implements AutoCloseable {
 
     @Override public void close() {
         Process active;
+        Thread reader;
         List<ProcessHandle> descendants;
         synchronized (this) {
             active = process;
-            if (active == null || !active.isAlive()) return;
+            if (active == null) return;
+            reader = collector;
             descendants = active.descendants().toList();
-            try {
-                commands.write("stop"); commands.newLine(); commands.flush();
-            } catch (IOException ignored) { }
-            current.put("status", "stopped");
-            current.put("message", "Stopped by developer");
-            current.putArray("variables");
+            if (active.isAlive()) {
+                try {
+                    commands.write("stop"); commands.newLine(); commands.flush();
+                } catch (IOException ignored) { }
+                if (!TERMINAL.contains(current.path("status").asText())) {
+                    current.put("status", "stopped");
+                    current.put("message", "Stopped by developer");
+                    current.putArray("variables");
+                }
+            }
+            // Release the controller's input pipe even if it reached a terminal state itself.
+            try { commands.close(); } catch (IOException ignored) { }
         }
         try {
-            if (!active.waitFor(1, TimeUnit.SECONDS)) active.destroyForcibly();
+            if (!active.waitFor(1, TimeUnit.SECONDS)) {
+                active.destroyForcibly();
+                active.waitFor(3, TimeUnit.SECONDS);
+            }
+            for (ProcessHandle descendant : descendants.reversed()) {
+                if (descendant.isAlive()) descendant.destroyForcibly();
+                try { descendant.onExit().get(3, TimeUnit.SECONDS); }
+                catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException ignored) { }
+            }
+            // The collector owns the output pipe and temporary helper. Join it outside the state lock.
+            if (reader != null) reader.join(3000);
         } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
             active.destroyForcibly();
-        } finally {
             descendants.stream().filter(ProcessHandle::isAlive).forEach(ProcessHandle::destroyForcibly);
+            Thread.currentThread().interrupt();
         }
     }
 }

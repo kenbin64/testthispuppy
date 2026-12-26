@@ -349,7 +349,7 @@ pre#log{border-radius:9px;background:#070f1a;padding:10px;min-height:55px;max-he
   </div>
   <div id="batchReceipt" hidden><p id="batchStatus" class="hint" role="status" aria-live="polite"></p><ul id="batchDetails" class="hint" hidden></ul></div>
   <div id="result" hidden>
-    <div class="count-row"><div class="count good"><b id="passed">0</b>passed</div><div class="count bad"><b id="failed">0</b>failed</div><div class="count warn"><b id="skipped">0</b>skipped</div><div class="count warn"><b id="reviewCount">0</b>need review</div></div>
+    <p class="hint">Selected check entries (not individual native test cases)</p><div class="count-row"><div class="count good"><b id="passed">0</b>passed</div><div class="count bad"><b id="failed">0</b>failed</div><div class="count warn"><b id="skipped">0</b>skipped</div><div class="count warn"><b id="reviewCount">0</b>need review</div></div><p class="hint" id="nativeCounts" hidden></p>
     <p class="hint" id="coverageStatus" role="status"></p>
     <p class="hint" id="observedExpectation" hidden></p><div id="intakeOutcome" class="card" hidden><h3>Ticket reproduction result</h3><p id="intakeResult" role="status"></p><p class="hint">Review actual findings; a single passing run does not establish every reproduction condition.</p></div>
     <div class="buttons copy-tools"><button type="button" id="copyReport"><span aria-hidden="true">&#128203;</span> Copy entire report</button></div>
@@ -870,8 +870,8 @@ function showIntakeResult(id,r,rows,projectTestsRan){
   $('intakeOutcome').hidden=!ticket;if(!ticket)return;
   const failures=rows.filter(x=>x.status==='fail');
   const matching=failures.some(x=>(String(x.name)+' '+String(x.detail)).toLowerCase().includes(ticket.signature.toLowerCase()));
-  const incomplete=r.exitCode!==0||r.skipped>0||r.review>0||rows.some(x=>['skip','review','notice'].includes(x.status));
-  const outcome=matching?(projectTestsRan?'Matching behavioral failure reproduced':'Matching source-only failure observed'):failures.length?'Different failure observed':incomplete?'Incomplete; review results':'Not reproduced in selected checks';
+  const incomplete=r.exitCode!==0||r.skipped>0||r.review>0||rows.some(x=>['skip','review','notice'].includes(x.status)||evidenceNeedsReview(x));
+  const outcome=matching?(failures.some(x => (String(x.name)+" "+String(x.detail)).toLowerCase().includes(ticket.signature.toLowerCase()) && explicitBehavior(x))?'Matching behavioral failure reproduced':'Matching source-only failure observed'):failures.length?'Different failure observed':incomplete?'Incomplete; review results':'Not reproduced in selected checks';
   $('intakeResult').textContent=ticket.id+': '+outcome+'.';
 }
 async function launch(req, err = "runErr", preserveBatchReceipt = false) {
@@ -998,6 +998,36 @@ function follow(id) {
   tick();
 }
 
+// Display the runner's evidence; never synthesize native case counts from a process exit.
+function explicitBehavior(row) {
+  const evidence = row.executionEvidence;
+  if (evidence) return evidence.confirmedTestsExecuted === true || evidence.assertionExecutionConfirmed === true;
+  return ["browser-assertion", "api-assertion"].includes(row.kind) && ["pass", "fail"].includes(row.status);
+}
+function evidenceNeedsReview(row) {
+  const evidence = row.executionEvidence;
+  if (!evidence) return row.check === "unit" && row.status === "pass";
+  return ["INCOMPLETE", "UNVERIFIED", "UNKNOWN", "REVIEW", "BLOCKED"].includes(evidence.verificationStatus);
+}
+function presentationStatus(row) {
+  if (row.status === "fail") return "fail";
+  if (row.status === "skip" || row.kind === "skip") return "skip";
+  if (row.status === "review" || row.kind === "review") return "review";
+  if (row.passed === false) return "fail";
+  if (evidenceNeedsReview(row)) return "review";
+  return row.status || "notice";
+}
+function nativeEvidenceText(evidence) {
+  if (!evidence || typeof evidence !== "object") return "";
+  const count = value => Number.isSafeInteger(value) && value >= 0 ? String(value) : "unknown";
+  const fields = ["discovered", "passed", "failed", "skipped", "todo", "cancelled"];
+  const parts = [evidence.runner || "Runner", evidence.executionStatus || "execution unknown",
+    evidence.verificationStatus || "verification unknown"];
+  if (evidence.counts) parts.push(fields.map(key => key + ": " + count(evidence.counts[key])).join(", "));
+  parts.push("Test case execution: " + (evidence.confirmedTestsExecuted === true ? "confirmed" : "not confirmed"));
+  parts.push("Assertion coverage: " + (evidence.assertionExecutionConfirmed === true ? "confirmed" : "unknown"));
+  return parts.join(" | ");
+}
 function reportRows(report) {
   const rows = array(report.rows);
   if (rows.length) return rows;
@@ -1037,6 +1067,7 @@ function evidenceLine(row, n) {
   if (row.source) lines.push(locationLabel(row.locationKind) + ": " + sourceLocation(row));
   else if (status === "fail") lines.push("Location: no file path was identified by this checker.");
   if (row.detail) lines.push("Observed: " + row.detail);
+  if (row.executionEvidence) lines.push("Execution evidence: " + nativeEvidenceText(row.executionEvidence));
   if (row.canFix) lines.push("A guarded automatic formatting fix is available in TestThisPuppy.");
   return lines.join("\n");
 }
@@ -1573,7 +1604,7 @@ $('ticketExport').onclick=()=>{
   $('ticketStatus').textContent='Draft exported locally. No ticket has been submitted.';
 };
 function addRow(row, container, runId, canRetry, report) {
-  const status = row.status || "notice";
+  const status = presentationStatus(row);
   const card = element("article", undefined, "finding " + (["pass", "fail"].includes(status) ? status : ""));
   const heading = element("h3");
   const badge = status === "pass" ? ["PASS", "good"] : status === "fail" ? ["FAIL", "bad"] : status === "skip" ? ["SKIP", "warn"] : status === "review" ? [row.kind === "finding" ? "AMBIGUOUS - CHECK CODE" : "REVIEW", "warn"] : status === "repair" ? ["VERIFIED REPAIR", "warn"] : ["REVIEW", "warn"];
@@ -1592,6 +1623,7 @@ function addRow(row, container, runId, canRetry, report) {
     card.append(element("p", "No exact source location was identified. Review any related diagnostic locations.", "meta"));
   }
   if (row.detail) card.append(element("p", row.detail, "detail"));
+  if (row.executionEvidence) card.append(element("p", nativeEvidenceText(row.executionEvidence), "meta"));
   if (canRetry && row.canFix === true) addRepairChoice(card, row, runId);
   if (row.canFix !== true && (status === "fail" || status === "notice" || row.kind === "finding")) {
     card.append(element("p", "TestThisPuppy cannot repair this item automatically. Manual review or repair is required.", "hint"));
@@ -1639,20 +1671,23 @@ function finish(id, r) {
   const passed = actual ? r.passed : 0;
   const skips = Number.isInteger(r.skipped) ? r.skipped : rows.filter(x => x.status === "skip").length;
   const reviews = Number.isInteger(r.review) ? r.review : rows.filter(x => x.status === "review" && x.kind !== "finding").length;
-  const needsReview = reviews > 0 || rows.some(x => ["review", "repair", "notice"].includes(x.status));
+  const needsReview = reviews > 0 || ["INCOMPLETE","UNVERIFIED","UNKNOWN","REVIEW","BLOCKED"].includes(r.verificationStatus) || rows.some(x => ["review", "repair", "notice"].includes(x.status) || evidenceNeedsReview(x));
   const exitVerified = Number.isInteger(r.exitCode);
-  const projectTestsRan = rows.some(x => (x.check === "unit" || x.kind === "browser-assertion" || x.kind === "api-assertion" || (x.check === "capsule" && ["http","mock"].includes(x.kind))) && (x.status === "pass" || x.status === "fail"));
+  const projectTestsRan = typeof r.behaviorTestsExecuted === "boolean" ? r.behaviorTestsExecuted : rows.some(explicitBehavior);
   const projectRun = callSettings.get(id)?.kind === "project" || /^Folder /i.test(r.label || "") || rows.some(x => ["unit", "module", "mutation", "browser", "api", "capsule"].includes(x.check));
   const missingBehavior = projectRun && !projectTestsRan;
   showIntakeResult(id,r,rows,projectTestsRan);
   const allGreen = !missingBehavior && !needsReview && actual && exitVerified && r.exitCode === 0 && Number.isInteger(r.skipped) && fail === 0 && skips === 0 &&
     passed > 0 && !rows.some(x => x.status === "fail" || x.status === "skip");
   $("progress").dataset.green = String(allGreen);
+  const unverified = r.verificationStatus === "UNVERIFIED" || rows.some(x => x.executionEvidence?.verificationStatus === "UNVERIFIED");
+  const incomplete = r.verificationStatus === "INCOMPLETE" || skips > 0 || rows.some(x => x.executionEvidence?.verificationStatus === "INCOMPLETE");
   $("status").textContent = !actual ? "Finished without verified totals" :
-    fail > 0 ? "Finished: confirmed check failures" : needsReview ? "Finished: ambiguous findings or repairs need review" : skips > 0 ? "Finished with skipped checks" :
+    fail > 0 ? "Finished: confirmed check failures" : unverified ? "Finished: unverified test execution" :
+    incomplete ? "Finished: incomplete coverage or skipped checks" : needsReview ? "Finished: ambiguous findings or repairs need review" :
     missingBehavior && passed > 0 ? "Source checks passed only" :
     allGreen ? (projectTestsRan ? "All selected checks passed" : "All selected source checks passed") : passed > 0 ? "Finished: review the evidence" : "No checks actually passed";
-  $("coverageStatus").textContent = projectTestsRan ? "Behavioral assertions executed; see the project or Selenium results below."
+  $("coverageStatus").textContent = projectTestsRan ? "Behavioral test execution confirmed. Assertion counts, when measured, appear in the evidence below."
     : projectRun ? "Project behavioral tests did not run. A source-only pass does not mean the application works. Select Project tests and confirm Trust."
     : "Source analysis only: this does not execute the program or validate its behavior.";
   finalMood = allGreen ? { mood: "green", description: "Verified selected checks passed." }
@@ -1661,6 +1696,9 @@ function finish(id, r) {
   playCues();
   playPuppySound(allGreen ? "pass" : fail > 0 ? "fail" : "review");
   show("result", true);
+  const nativeRows = rows.filter(x => x.executionEvidence && x.executionEvidence.counts);
+  show("nativeCounts", nativeRows.length > 0);
+  $("nativeCounts").textContent = nativeRows.length ? "Native test-case counts are reported per runner below, separately from selected check entries." : "";
   $("passed").textContent = actual ? passed : "n/a";
   $("failed").textContent = actual ? fail : "n/a";
   $("skipped").textContent = actual ? skips : "n/a";
@@ -1675,7 +1713,7 @@ function finish(id, r) {
   const expected = typeof r.expected === "string" ? r.expected : settings?.expected;
   show("observedExpectation", Boolean(expected));
   if (expected) $("observedExpectation").textContent = (isCountExpectation(expected) ? "Expectation: " : "Review note (not asserted): ") + expected;
-  const passedRows = rows.filter(row => row.status === "pass" && row.kind !== "finding" && row.canFix !== true);
+  const passedRows = rows.filter(row => presentationStatus(row) === "pass" && row.kind !== "finding" && row.canFix !== true);
   for (const row of rows.filter(row => !passedRows.includes(row))) addRow(row, $("findings"), id, Boolean(settings), r);
   for (const row of passedRows) addRow(row, $("passes"), id, Boolean(settings), r);
   $("passTitle").textContent = passedRows.length + " passed check entries";

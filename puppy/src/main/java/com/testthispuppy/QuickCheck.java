@@ -36,6 +36,13 @@ public final class QuickCheck {
     private QuickCheck() {
     }
 
+    private static int verdictExit(List<TestResult> rows) {
+        if (rows.stream().anyMatch(r -> !r.passed())) return 1;
+        return rows.isEmpty() || rows.stream().anyMatch(r -> java.util.Set.of("skip", "review").contains(r.kind())
+                || java.util.Set.of(ExecutionEvidence.VerificationStatus.UNVERIFIED, ExecutionEvidence.VerificationStatus.INCOMPLETE)
+                        .contains(r.executionEvidence().verificationStatus())) ? 3 : 0;
+    }
+
     /** Runs the check and returns the process exit code: 0 all passed, 1 something failed. */
     public static int run(String[] args) throws Exception {
         if (args.length == 0) {
@@ -86,13 +93,16 @@ public final class QuickCheck {
             Map<String, String> moduleOptions = options(args);
             Path moduleOut = Path.of(moduleOptions.getOrDefault("out", "puppy-check")).toAbsolutePath().normalize();
             Files.createDirectories(moduleOut);
+            Path nativeRun = Files.createTempDirectory(moduleOut, "native-run-");
             List<TestResult> moduleResults = ProjectModules.run(args[1], Path.of(args[2]).toAbsolutePath().normalize(),
-                    moduleOptions, moduleOut);
+                    moduleOptions, nativeRun);
             Reporter.print(moduleResults);
             Reporter.write(moduleResults, moduleOut.resolve("report.json"));
             Reporter.writeHtml(moduleResults, moduleOut.resolve("report.html"));
+            Reporter.write(moduleResults, nativeRun.resolve("report.json"));
+            Reporter.writeHtml(moduleResults, nativeRun.resolve("report.html"));
             System.out.println("  report: " + moduleOut.resolve("report.html"));
-            return moduleResults.stream().allMatch(TestResult::passed) ? 0 : 1;
+            return verdictExit(moduleResults);
         }
         if (args[0].equalsIgnoreCase("desktop")) {
             if (args.length < 2) {
@@ -126,7 +136,7 @@ public final class QuickCheck {
         Reporter.write(results, out.resolve("report.json"));
         Reporter.writeHtml(results, out.resolve("report.html"));
         System.out.println("  report: " + out.resolve("report.html") + (Files.exists(out.resolve("code-fixes.md")) ? "   fix list: " + out.resolve("code-fixes.md") : ""));
-        return results.stream().allMatch(TestResult::passed) ? 0 : 1;
+        return verdictExit(results);
     }
 
     /** site, repository, project or snippet. */

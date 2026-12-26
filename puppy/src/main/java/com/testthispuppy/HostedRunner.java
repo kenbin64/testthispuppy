@@ -17,8 +17,12 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.security.SecureRandom;
+import java.security.MessageDigest;
+import java.time.Instant;
+import java.util.HexFormat;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.Base64;
@@ -99,10 +103,8 @@ public final class HostedRunner {
         String id = envelope.path("id").asText("");
         if (!id.matches("[0-9a-fA-F-]{36}")) throw new IllegalArgumentException("Relay returned an invalid job id");
         Path outputRoot = Path.of(System.getProperty("user.home"), ".testthispuppy", "hosted-runs").toAbsolutePath().normalize();
-        Files.createDirectories(outputRoot);
-        Path outputFolder = outputRoot.resolve(id).normalize();
-        if (!outputFolder.startsWith(outputRoot)) throw new IllegalArgumentException("Invalid output folder");
-        Files.createDirectories(outputFolder);
+        Path outputFolder = newAttemptDirectory(outputRoot, id);
+        Instant startedAt = Instant.now();
 
         LimitedCapture capture = new LimitedCapture(MAX_LOG_CHARS);
         PrintStream originalOut = System.out;
@@ -111,7 +113,7 @@ public final class HostedRunner {
         boolean crashed = false;
         int exitCode = 2;
         String failure = null;
-        boolean reportTooLarge = false;
+        String requestDigest = null;
         ScheduledExecutorService updates = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread thread = new Thread(r, "testthispuppy-hosted-progress");
             thread.setDaemon(true);
@@ -123,6 +125,7 @@ public final class HostedRunner {
             updates.scheduleAtFixedRate(() -> sendProgressQuietly(id, capture.text()), 1, 2, TimeUnit.SECONDS);
             try {
                 JsonNode request = decrypt(envelope.path("request"));
+                requestDigest = digest(JSON.writeValueAsBytes(request));
                 String kind = request.path("kind").asText("");
                 if (!List.of("snippet", "project", "repository", "site").contains(kind)) {
                     throw new IllegalArgumentException("Unknown check type in job");
@@ -143,22 +146,92 @@ public final class HostedRunner {
             tee.close();
         }
 
-        JsonNode report = null;
         Path reportFile = outputFolder.resolve("report.json");
-        if (Files.exists(reportFile)) {
-            try {
-                if (Files.size(reportFile) <= 2_000_000) report = JSON.readTree(reportFile.toFile());
-                else reportTooLarge = true;
-            }
-            catch (IOException ignored) { }
+        ReportRead read = readFreshReport(outputFolder);
+        int reportedExit = reportExitCode(exitCode, read);
+        ObjectNode result = JSON.createObjectNode().put("exitCode", reportedExit).put("processExitCode", exitCode)
+                .put("log", capture.text()).put("jobId", id).put("attemptId", outputFolder.getFileName().toString())
+                .put("startedAt", startedAt.toString()).put("completedAt", Instant.now().toString());
+        if (requestDigest != null) result.put("requestSha256", requestDigest);
+        if (read.report() != null) {
+            result.set("report", read.report());
+            result.put("reportSha256", read.sha256());
         }
-        ObjectNode result = JSON.createObjectNode().put("exitCode", exitCode).put("log", capture.text());
-        if (report != null) result.set("report", report);
-        if (reportTooLarge) result.put("reportMessage", "Report is too large to relay; the full report remains on the runner computer.");
+        if (read.message() != null) result.put("reportMessage", read.message());
         if (failure != null) result.put("error", failure);
         post("/api/runner/complete", JSON.createObjectNode().put("id", id)
                 .put("crashed", crashed).set("payload", JSON.valueToTree(encrypt(result))));
         System.out.println("Check " + id + (crashed ? " stopped with an error." : " completed; local report: " + reportFile));
+    }
+
+    // A retry of even the same relay job gets a different local output directory.
+    // A previous report is never an eligible source of evidence.
+    static Path newAttemptDirectory(Path root, String jobId) throws IOException {
+        if (!jobId.matches("[0-9a-fA-F-]{36}")) throw new IllegalArgumentException("Invalid job id");
+        Files.createDirectories(root);
+        return Files.createTempDirectory(root, jobId + "-");
+    }
+
+    record ReportRead(JsonNode report, String sha256, String message) { }
+
+    static String digest(byte[] bytes) {
+        try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)); }
+        catch (java.security.NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
+    }
+
+    static ReportRead readFreshReport(Path attempt) {
+        Path file = attempt.resolve("report.json");
+        try {
+            if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS))
+                return new ReportRead(null, null, "No fresh JSON report from this execution.");
+            if (Files.size(file) > 2_000_000)
+                return new ReportRead(null, null, "Report is too large to relay; the full report remains on the runner computer.");
+            byte[] bytes = Files.readAllBytes(file);
+            if (bytes.length > 2_000_000)
+                return new ReportRead(null, null, "Report grew beyond the relay limit; review the local evidence.");
+            JsonNode report = JSON.readTree(bytes);
+            if (report == null || !report.isObject() || !report.path("results").isArray() || report.path("results").isEmpty())
+                return new ReportRead(null, null, "No nonempty structured check evidence in the fresh report.");
+            long sum = 0;
+            for (String key : List.of("passed", "failed", "skipped", "review")) {
+                JsonNode count = report.path(key);
+                if (!count.isIntegralNumber() || !count.canConvertToLong() || count.longValue() < 0 || count.longValue() > report.path("results").size())
+                    return new ReportRead(null, null, "Report has missing or invalid check totals.");
+                sum += count.longValue();
+            }
+            if (sum != report.path("results").size())
+                return new ReportRead(null, null, "Report check totals contradict its result rows.");
+            var observed = new java.util.HashMap<String, Long>();
+            for (JsonNode row : report.path("results")) {
+                String key = switch (row.path("status").asText()) {
+                    case "pass" -> "passed";
+                    case "fail" -> "failed";
+                    case "skip" -> "skipped";
+                    case "review" -> "review";
+                    default -> null;
+                };
+                if (key == null) return new ReportRead(null, null, "A result row has an unrecognized status.");
+                observed.merge(key, 1L, Long::sum);
+            }
+            for (String key : List.of("passed", "failed", "skipped", "review"))
+                if (report.path(key).asLong() != observed.getOrDefault(key, 0L))
+                    return new ReportRead(null, null, "Report status totals contradict its individual rows.");
+            return new ReportRead(report, digest(bytes), null);
+        } catch (IOException malformed) {
+            return new ReportRead(null, null, "Fresh report could not be parsed; review the local evidence.");
+        }
+    }
+
+    // A process failure is never hidden by missing evidence. A successful process
+    // is incomplete when its report is missing or shows skipped/review checks.
+    static int reportExitCode(int processExit, ReportRead read) {
+        if (processExit != 0) return processExit;
+        if (read.report() == null) return 3;
+        JsonNode report = read.report();
+        if (report.path("failed").asLong() > 0) return 1;
+        if (report.path("skipped").asLong() > 0 || report.path("review").asLong() > 0 ||
+                report.path("passed").asLong() == 0) return 3;
+        return 0;
     }
 
     private void sendProgressQuietly(String id, String log) {
