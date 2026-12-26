@@ -1,0 +1,24 @@
+# TestThisPuppy for VS Code
+
+A thin, local VS Code companion to the existing TestThisPuppy deterministic testing engine. The extension does not replace testing software, contain an AI model, send code to an AI service, or install vendor dependencies.
+
+## Setup
+
+1. Have a reviewed local TestThisPuppy installation with its prerequisites available. This extension calls its installed `ai.cmd` (Windows) or `ai.sh` (macOS/Linux). Maven's artifacts must already be available in the local cache; the runner uses offline Maven.
+2. In VS Code, open the TestThisPuppy activity bar icon and use **Configure Local Runner**. Choose your trusted installation directory. The setting is application-wide and the workspace cannot override it.
+3. Open and save a local source file and select **Check Active File (Source Only)**. Source-only results are not behavioral proof.
+4. To run project tests, open a trusted local workspace, select **Run Selected Project Tests**, choose the checks, and approve that exact local project run. Native project code may execute with your user permissions and may access networks. Never use production credentials/data.
+
+Read the actual output rows, with pass/fail/skip/review distinguished. Click findings to navigate to actual reported locations; assertion locations are not necessarily implementation root causes. When a location is unavailable, out of scope, or stale, use the complete actual JSON report. The local HTML report opens only on your explicit command.
+
+**Copy AI Testing Directive** copies the exact installed directive to your clipboard for manual use. **Draft Local Issue from Failed Check** uses the installed ticket builder to create a new local JSON draft only for an observed failed check. Nothing is submitted. Review the draft for confidential data.
+
+## Safety and limits
+
+No automatic repairs, ticket submissions, telemetry, remote API calls, global installs, or vendor changes. Files and reports stay local. Project-native code can access networks depending on its own behavior. One run at a time per extension host; do not run other TestThisPuppy clients against that same checkout concurrently. The extension does not start commands from report data. It writes unique request/result directories in extension-local storage and preserves actual evidence. Source-only runs require saved files.
+
+Currently desktop-only. This extension exposes source and selected project checks, report viewing, location diagnostics, AI directive copy, and local issue drafts. The existing local TestThisPuppy workbench/CLI remains available for other checks and approval-gated repairs. The VS Code extension is MIT-licensed. The local TestThisPuppy testing engine is a separate installation and its license is not changed by this extension license.
+
+## Development
+
+Run `npm test` for deterministic extension core tests. The extension has no npm runtime dependencies. Open this directory in VS Code and use F5 with the provided launch configuration to run an isolated development host. Official packaging, when VSCE is locally available: `vsce package`. Verify the final publisher, license and package contents before publication. Never publish without explicit human approval.

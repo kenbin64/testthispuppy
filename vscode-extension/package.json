@@ -1,0 +1,143 @@
+{
+  "name": "testthispuppy",
+  "displayName": "TestThisPuppy",
+  "description": "Run the local deterministic TestThisPuppy suite and review its evidence in VS Code.",
+  "version": "0.1.0",
+  "publisher": "TestThisPuppy",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Testing",
+    "Other"
+  ],
+  "main": "./extension.js",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kenbin64/testthispuppy.git",
+    "directory": "vscode-extension"
+  },
+  "icon": "media/icon.png",
+  "activationEvents": [
+    "onView:testthispuppy.results"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Source-only checks use the configured local runner. Project execution requires Workspace Trust and explicit approval each time."
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "testthispuppy.configureRunner",
+        "title": "Configure Local Runner",
+        "category": "TestThisPuppy"
+      },
+      {
+        "command": "testthispuppy.checkActiveFile",
+        "title": "Check Active File (Source Only)",
+        "category": "TestThisPuppy"
+      },
+      {
+        "command": "testthispuppy.testProject",
+        "title": "Run Selected Project Tests",
+        "category": "TestThisPuppy"
+      },
+      {
+        "command": "testthispuppy.openJson",
+        "title": "Open Actual Result JSON",
+        "category": "TestThisPuppy"
+      },
+      {
+        "command": "testthispuppy.openHtml",
+        "title": "Open Local HTML Report",
+        "category": "TestThisPuppy"
+      },
+      {
+        "command": "testthispuppy.copyDirective",
+        "title": "Copy AI Testing Directive",
+        "category": "TestThisPuppy"
+      },
+      {
+        "command": "testthispuppy.draftTicket",
+        "title": "Draft Local Issue from Failed Check",
+        "category": "TestThisPuppy"
+      },
+      {
+        "command": "testthispuppy.showFinding",
+        "title": "View Reported Finding",
+        "category": "TestThisPuppy"
+      }
+    ],
+    "configuration": {
+      "title": "TestThisPuppy",
+      "properties": {
+        "testthispuppy.runnerRoot": {
+          "type": "string",
+          "default": "",
+          "scope": "application",
+          "description": "Absolute folder of the reviewed local TestThisPuppy installation (contains ai.cmd / ai.sh). Workspace settings cannot replace this executable."
+        }
+      }
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "testthispuppy",
+          "title": "TestThisPuppy",
+          "icon": "media/puppy.svg"
+        }
+      ]
+    },
+    "views": {
+      "testthispuppy": [
+        {
+          "id": "testthispuppy.results",
+          "name": "Latest Local Result"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "testthispuppy.checkActiveFile",
+          "when": "view == testthispuppy.results",
+          "group": "navigation"
+        },
+        {
+          "command": "testthispuppy.testProject",
+          "when": "view == testthispuppy.results",
+          "group": "navigation@1"
+        },
+        {
+          "command": "testthispuppy.openJson",
+          "when": "view == testthispuppy.results",
+          "group": "navigation@2"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "testthispuppy.checkActiveFile",
+          "when": "resourceScheme == file",
+          "group": "testthispuppy"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "testthispuppy.draftTicket",
+          "when": "view == testthispuppy.results && viewItem == ttpFailedRow",
+          "group": "inline"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "test": "node --test test/core.test.js"
+  }
+}
