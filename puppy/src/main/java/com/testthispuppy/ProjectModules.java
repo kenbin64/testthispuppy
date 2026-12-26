@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /** Project-language adapters. They run local toolchains and share QuickCheck's reports. */
 final class ProjectModules {
@@ -246,7 +247,7 @@ final class ProjectModules {
             process.exitCode = failed ? 1 : 0;
             """;
 
-    private static TestResult nodeTests(Path root, Path out, boolean fallback) throws Exception {
+    static TestResult nodeTests(Path root, Path out, boolean fallback) throws Exception {
         Path manifest = root.resolve("package.json");
         if (Files.isRegularFile(manifest) && UnitTestCheck.hasRealTestScript(Files.readString(manifest))) {
             var runtime = ModuleProcess.run(root, out, "node-runtime", List.of("node", "-p", "process.execPath"));
@@ -260,21 +261,26 @@ final class ProjectModules {
             List<String> args = npmCli == null
                     ? List.of(ModuleProcess.WINDOWS ? "npm.cmd" : "npm", "--offline", "test")
                     : List.of(node.toString(), npmCli.toString(), "--offline", "test");
+            var scripts = JSON.readTree(manifest.toFile()).path("scripts");
+            String declared = scripts.path("test").asText("").strip();
+            boolean nativeRunner = declared.matches("node\\s+--test(?:\\s.*)?");
             var tests = ModuleProcess.run(root, out, "npm-test", args, bin);
             // A child Windows shell sometimes loses Node's PATH even though the native runner is available.
             // Only fall back for a plain declared node --test invocation without npm lifecycle hooks.
             if (ModuleProcess.WINDOWS && !tests.ok()
                     && tests.output().contains("'node' is not recognized")) {
-                var scripts = JSON.readTree(manifest.toFile()).path("scripts");
-                String declared = scripts.path("test").asText("").strip();
                 if (scripts.path("pretest").asText("").isBlank() && scripts.path("posttest").asText("").isBlank()
-                        && declared.matches("node --test(?: [A-Za-z0-9_./-]+)*")) {
+                        && declared.matches("node --test(?: (?:--test-reporter=(?:tap|spec)|[A-Za-z0-9_./-]+))*")) {
                     var direct = new ArrayList<String>();
                     direct.add(node.toString());
                     direct.add("--test");
                     String[] parts = declared.split(" ");
                     boolean local = true;
                     for (int i = 2; i < parts.length; i++) {
+                        if (parts[i].matches("--test-reporter=(?:tap|spec)")) {
+                            direct.add(parts[i]);
+                            continue;
+                        }
                         Path item = root.resolve(parts[i]).normalize();
                         if (parts[i].startsWith("-") || !item.startsWith(root) || !Files.isRegularFile(item)) {
                             local = false;
@@ -284,21 +290,59 @@ final class ProjectModules {
                     }
                     if (local) {
                         var checked = ModuleProcess.run(root, out, "node-test-direct", direct, bin);
-                        return checked.ok() && checked.matches("(?m)^# tests 0\\s*$")
-                                ? checked.skipped("Node.js tests (direct runner fallback)", "No tests discovered.")
-                                : checked.result("unit", "Node.js tests (direct runner fallback)");
+                        return nodeTestResult(checked, "Node.js tests (direct runner fallback)", true);
                     }
                 }
             }
-            return tests.ok() && tests.matches("(?m)^# tests 0\\s*$")
-                    ? tests.skipped("npm test", "No tests discovered.") : tests.result("unit", "npm test");
+            return nodeTestResult(tests, "npm test", nativeRunner);
         }
         if (!fallback) return new TestResult("skip", "TypeScript tests", true,
                 "No npm test script configured. The compiler check still ran.", 0);
         var tests = ModuleProcess.run(root, out, "node-test", List.of("node", "--test", "--test-reporter=tap"));
-        return tests.ok() && tests.matches("(?m)^# tests 0\\s*$")
-                ? tests.skipped("Node.js built-in tests", "No tests discovered.")
-                : tests.result("unit", "Node.js built-in tests");
+        return nodeTestResult(tests, "Node.js built-in tests", true);
+    }
+
+    // Both built-in Node reporters use this ordered counter summary. Only a positive pass
+    // count is evidence of a successful execution; an empty/all-skipped run exits zero too.
+    private static final Pattern NODE_SUMMARY = Pattern.compile(
+            "(?m)^([#\\u2139])\\h+tests\\h+(\\d+)\\h*\\R"
+            + "\\1\\h+suites\\h+\\d+\\h*\\R"
+            + "\\1\\h+pass\\h+(\\d+)\\h*\\R"
+            + "\\1\\h+fail\\h+(\\d+)\\h*\\R"
+            + "\\1\\h+cancelled\\h+(\\d+)\\h*\\R"
+            + "\\1\\h+skipped\\h+(\\d+)\\h*\\R"
+            + "\\1\\h+todo\\h+(\\d+)\\h*$");
+
+    static TestResult nodeTestResult(ModuleProcess.Outcome tests, String name, boolean nativeRunner) {
+        if (!tests.ok()) return tests.result("unit", name);
+        String plain = tests.output().replaceAll("\\x1B\\[[0-?]*[ -/]*[@-~]", "");
+        var matches = NODE_SUMMARY.matcher(plain);
+        java.util.regex.MatchResult summary = null;
+        while (matches.find()) summary = matches.toMatchResult();
+        if (summary == null) {
+            return nativeRunner ? tests.skipped(name, "No supported Node test summary; execution count unverified.")
+                    : tests.result("unit", name);
+        }
+        try {
+            long discovered = Long.parseLong(summary.group(2));
+            long passed = Long.parseLong(summary.group(3));
+            long failed = Long.parseLong(summary.group(4));
+            long cancelled = Long.parseLong(summary.group(5));
+            long skipped = Long.parseLong(summary.group(6));
+            long todo = Long.parseLong(summary.group(7));
+            if (failed > 0 || cancelled > 0) {
+                return new TestResult("unit", name, false, "Node summary reports failed or cancelled tests (log: "
+                        + tests.log().getFileName() + ")", tests.millis());
+            }
+            if (discovered == 0) return tests.skipped(name, "No tests discovered.");
+            if (passed == 0) return tests.skipped(name, "No passing tests executed (all skipped or todo).");
+            if (passed > discovered || skipped > discovered - passed || todo != discovered - passed - skipped) {
+                return tests.skipped(name, "Node summary counts are inconsistent; execution count unverified.");
+            }
+        } catch (NumberFormatException invalidCount) {
+            return tests.skipped(name, "Node test summary has an invalid count; execution count unverified.");
+        }
+        return tests.result("unit", name);
     }
 
     private static Path findNpmCli(Path bin) {

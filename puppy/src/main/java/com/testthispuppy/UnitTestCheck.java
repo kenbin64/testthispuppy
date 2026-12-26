@@ -21,7 +21,7 @@ final class UnitTestCheck {
     private UnitTestCheck() {
     }
 
-    static List<TestResult> run(Path root, Path log) throws IOException, InterruptedException {
+    static List<TestResult> run(Path root, Path log) throws Exception {
         boolean windows = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win");
         if (Files.exists(root.resolve("pom.xml"))) {
             long start = System.currentTimeMillis();
@@ -39,15 +39,12 @@ final class UnitTestCheck {
             }
             return results;
         }
-        if (Files.exists(root.resolve("package.json")) && hasRealTestScript(Files.readString(root.resolve("package.json")))) {
-            long start = System.currentTimeMillis();
-            ProcessBuilder npm = new ProcessBuilder(windows ? "npm.cmd" : "npm", "test").directory(root.toFile()).redirectErrorStream(true).redirectOutput(log.toFile());
-            npm.environment().put("CI", "true");          // test runners stop watching and exit when CI is set
-            int exit = npm.start().waitFor();
-            List<String> tail = Files.readAllLines(log, StandardCharsets.UTF_8);
-            String end = String.join(" | ", tail.subList(Math.max(0, tail.size() - 6), tail.size())).strip();
-            return List.of(new TestResult("unit", "unit tests (npm test)", exit == 0, (exit == 0 ? "passed" : "failed (exit " + exit + ")") + ": " + end,
-                    System.currentTimeMillis() - start));
+        if (Files.exists(root.resolve("package.json"))) {
+            if (hasRealTestScript(Files.readString(root.resolve("package.json")))) {
+                // Share the Node module runner and its reporter evidence checks with the legacy CLI.
+                return List.of(ProjectModules.nodeTests(root, log.toAbsolutePath().getParent(), false));
+            }
+            return List.of(new TestResult("skip", "unit tests (npm test)", true, "No npm test script configured.", 0));
         }
         return List.of(new TestResult("unit", "unit tests", true, "no unit tests found to run (no pom.xml, and no test script in package.json)", 0));
     }

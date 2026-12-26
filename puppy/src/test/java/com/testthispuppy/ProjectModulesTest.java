@@ -70,4 +70,44 @@ class ProjectModulesTest {
                         "TTP_CHECK_ARG_1", "node", "TTP_CHECK_ARG_2", "C:/work/my app", "TTP_CHECK_ARG_3", "--trust")));
         assertThrows(IllegalArgumentException.class, () -> PuppyRun.launcherArgs(Map.of("TTP_CHECK_ARGC", "1")));
     }
+
+    @Test
+    void nodeTapAndSpecSummariesDistinguishExecutedTestsFromEmptyOrSkippedRuns() {
+        for (String prefix : new String[]{"#", "\u2139"}) {
+            assertEquals("skip", nodeOutcome(0, counters(prefix, 0, 0, 0, 0, 0, 0)).kind());
+            assertEquals("skip", nodeOutcome(0, counters(prefix, 2, 0, 0, 0, 1, 1)).kind());
+            assertEquals("skip", nodeOutcome(0, counters(prefix, 3, 0, 0, 0, 3, 0)).kind());
+            assertEquals("skip", nodeOutcome(0, counters(prefix, 1, 0, 0, 0, 0, 1)).kind());
+            var passed = nodeOutcome(0, counters(prefix, 1, 1, 0, 0, 0, 0));
+            assertEquals("unit", passed.kind());
+            assertTrue(passed.passed());
+            assertEquals("unit", nodeOutcome(0, counters(prefix, 3, 1, 0, 0, 1, 1)).kind());
+            assertFalse(nodeOutcome(1, counters(prefix, 1, 0, 1, 0, 0, 0)).passed());
+            assertFalse(nodeOutcome(0, counters(prefix, 1, 0, 1, 0, 0, 0)).passed());
+            assertFalse(nodeOutcome(0, counters(prefix, 1, 0, 0, 1, 0, 0)).passed());
+            assertEquals("skip", nodeOutcome(0, counters(prefix, 1, 2, 0, 0, 0, 0)).kind());
+        }
+    }
+
+    @Test
+    void nodeSummaryAcceptsColorAndCrLfButNotUnverifiedOutput() {
+        String colored = counters("\u2139", 0, 0, 0, 0, 0, 0)
+                .replace("\u2139", "\033[36m\u2139\033[0m").replace("\n", "\r\n");
+        assertEquals("skip", nodeOutcome(0, colored).kind());
+        assertEquals("skip", nodeOutcome(0, "Done!").kind());
+        assertEquals("skip", nodeOutcome(0, "# tests 1\n").kind());
+        assertEquals("skip", nodeOutcome(0, counters("#", 1, 1, 0, 0, 0, 0)
+                + counters("#", 0, 0, 0, 0, 0, 0)).kind());
+        assertFalse(nodeOutcome(1, "Could not start runner").passed());
+    }
+
+    private static TestResult nodeOutcome(int exit, String output) {
+        return ProjectModules.nodeTestResult(new ModuleProcess.Outcome(exit, Path.of("native.log"), output, 1),
+                "Node tests", true);
+    }
+
+    private static String counters(String prefix, int tests, int pass, int fail, int cancelled, int skipped, int todo) {
+        return "%s tests %d\n%s suites 0\n%s pass %d\n%s fail %d\n%s cancelled %d\n%s skipped %d\n%s todo %d\n"
+                .formatted(prefix, tests, prefix, prefix, pass, prefix, fail, prefix, cancelled, prefix, skipped, prefix, todo);
+    }
 }
