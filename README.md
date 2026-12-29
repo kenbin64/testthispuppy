@@ -334,6 +334,14 @@ docs/           the guides
 Dockerfile.hosted, compose.hosted.yml, hosted.*, runner.*   hosted dashboard and local runner
 ```
 
+## Testing scope and responsible use
+
+TestThisPuppy brings established open-source testing tools together under one umbrella. I have tested selected integrations and their interoperability with TestThisPuppy, not independently verified or certified every upstream testing engine. Please consult each project's own testing documentation, methodology and license.
+
+Test results are evidence to be evaluated with human judgment, not a guarantee of correctness or safety. Review test configurations, validate results in an isolated environment, and only run tests against code and systems you are authorized to test. Never use production data for destructive testing.
+
+TestThisPuppy and this site are provided as-is, without warranty. To the extent permitted by applicable law, the author disclaims liability for losses arising from use of the software, site, or reliance on its results. See the [MIT License](LICENSE) for the applicable software terms and the [upstream sources and licenses](docs/OPEN-SOURCE-TOOLS.md).
+
 ## Known limits
 
 - It reads the `public` schema of PostgreSQL. Other databases need their own schema queries and sequence handling.
