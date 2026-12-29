@@ -334,6 +334,10 @@ docs/           the guides
 Dockerfile.hosted, compose.hosted.yml, hosted.*, runner.*   hosted dashboard and local runner
 ```
 
+## Privacy
+
+The default desktop and VS Code workflows keep source, test data and reports on your computer. The browser lint demo runs locally in the browser; selected network tests contact their authorized targets directly. This site is hosted on Cloudflare, with Cloudflare-provided usage/performance statistics and no separate TestThisPuppy tracking system. Optional hosted and AI features have separate data flows. Read the [full privacy notice](docs/PRIVACY.md).
+
 ## Testing scope and responsible use
 
 TestThisPuppy brings established open-source testing tools together under one umbrella. I have tested selected integrations and their interoperability with TestThisPuppy, not independently verified or certified every upstream testing engine. Please consult each project's own testing documentation, methodology and license.
