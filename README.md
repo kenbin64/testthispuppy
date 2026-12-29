@@ -2,13 +2,17 @@
 
 **Live page:** [testthispuppy.com](https://testthispuppy.com/)
 
+**Free and open source.** TestThisPuppy original code is available under the [MIT License](LICENSE), with no license fee for personal or commercial use. Third-party tools retain their own licenses. See the [open-source testing engines and licenses](docs/OPEN-SOURCE-TOOLS.md). Optional product credit: **Testing by TestThisPuppy (https://testthispuppy.com)**.
+
+**Independent evaluation and feedback welcome.** If you would like to evaluate the tool on previously unseen code, report a finding or suggest an improvement, contact [bingham.kenneth.w@gmail.com](mailto:bingham.kenneth.w@gmail.com?subject=TestThisPuppy%20feedback). Please include TestThisPuppy in your email subject.
+
 **QA in a box.** Point it at a web application and its database, and one command tests the network path, the API, the forms, wrong input, SQL injection, race conditions and whole user workflows, then puts the database back exactly as it found it. Point it at code instead and it lints, runs the project's unit tests, and plants bugs to test the tests.
 
 Most tests either mock the database, which tests the mock and not the system, or run against a shared database and leave rows behind. TestThisPuppy tests the real thing: a running application, a real PostgreSQL database and a real browser. Then it leaves no trace.
 
 ## Headless testing for local AI coding assistants
 
-Use `ai.cmd REQUEST.json NEW-RESULT.json` on Windows or `sh ai.sh REQUEST.json NEW-RESULT.json` on Linux/macOS. Both paths must be absolute and local. This calls the same deterministic workbench checks without launching the browser or a file picker. The AI reads the structured report and recommends repairs; it never determines the test verdict. Review findings and skipped checks are not passes. A successful process exit does not establish test execution. Native runner evidence records execution and verification separately, and keeps unknown counts unknown. Empty, all-skipped, partially skipped or unverified test runs cannot certify behavior. The headless API returns exit 3 for incomplete results; observed failures remain exit 1. The legacy quick-check launcher returns nonzero for incomplete checks; Maven may map the internal exit 3 to a generic exit 1, so read its structured report for the distinction. Inspect per-row execution evidence and actual native test-case counts, not merely the number of selected checks. See the evidence contract and [independent certification harness](certification/README.md). The optional ai-repair launcher previews one AI-proposed implementation edit, applies it only after explicit human approval and reruns the exact original request. See the [headless request and result contract, and AI instructions](docs/AI-HEADLESS.md).
+Use `ai.cmd REQUEST.json NEW-RESULT.json` on Windows or `sh ai.sh REQUEST.json NEW-RESULT.json` on Linux/macOS. Both paths must be absolute and local. This calls the same deterministic workbench checks without launching the browser or a file picker. The AI reads the structured report and recommends repairs; it never determines the test verdict. Review findings and skipped checks are not passes. A successful process exit does not establish test execution. Native runner evidence records execution and verification separately, and keeps unknown counts unknown. Empty, all-skipped, partially skipped or unverified test runs cannot certify behavior. The headless API returns exit 3 for incomplete results; observed failures remain exit 1. The legacy quick-check launcher returns nonzero for incomplete checks; Maven may map the internal exit 3 to a generic exit 1, so read its structured report for the distinction. Inspect per-row execution evidence and actual native test-case counts, not merely the number of selected checks. See the evidence contract and [separate, author-directed acceptance harness](certification/README.md). The optional ai-repair launcher previews one AI-proposed implementation edit, applies it only after explicit human approval and reruns the exact original request. See the [headless request and result contract, and AI instructions](docs/AI-HEADLESS.md).
 
 
 ## Expanded local workflows
@@ -19,7 +23,9 @@ Use `ai.cmd REQUEST.json NEW-RESULT.json` on Windows or `sh ai.sh REQUEST.json N
 - [Browser style inspector](style-inspector/README.md): inspect and preview CSS in a Selenium-controlled browser, then apply only an explicitly approved source override and verify it in a fresh browser.
 - The local workbench includes individual result status indicators and a puppy reaction (with optional audio); review/skip are not passing tests.
 
-Release self-check: 218 native checks passed, none failed; five separate static review groups remain. The crypto-key rule match in HostedRunner is a runtime-supplied key, not a hard-coded key. Static findings are review, not a passed behavioral test.
+<!-- TTP_NATIVE_EVIDENCE_START -->
+**Latest native self-test.** 238 of 238 native tests passed (219 engine, 19 demo); 0 failed, 0 skipped. Run 2026-12-29; source commit 6c62830. 1 separate compilation check(s) passed. TestThisPuppy reported VERIFIED for the selected unit/module checks. See the [generated evidence record](docs/verification-latest.json). This is a developer-controlled self-test, not an independent third-party evaluation.
+<!-- TTP_NATIVE_EVIDENCE_END -->
 ## Regular testing workflow for developers and AI assistants
 
 Start the local workbench with `web.cmd` or `./web.sh`. Browse to a file or folder (or paste a snippet), select individual test types or **All applicable tests**, set depth/repetitions, and press **TestThisPuppy**. Save/load a local test profile to reuse identical settings. A saved profile never authorizes execution by itself.
@@ -55,7 +61,7 @@ So TestThisPuppy checks the code people and AI write with ordinary, repeatable s
 
 **No AI is needed to check AI.** Every core check is deterministic software: same input and conditions, same verdict, zero AI tokens. The optional failure explainer asks Claude to explain a stack trace from redacted evidence; it is off by default, uses your own Anthropic API key, and costs tokens only when switched on.
 
-Every engine it calls is open source and free: JUnit, Selenium, Testcontainers, PostgreSQL, PMD, SpotBugs, ESLint, Stylelint, CSSTree, PIT and OSV-Scanner.
+The core verification engines are independently maintained open-source tools. [Review the exact engine, version, license and scope inventory](docs/OPEN-SOURCE-TOOLS.md). Third-party runtimes, optional services and infrastructure can have separate terms or costs.
 
 ## What it tests: every test type
 
@@ -282,11 +288,11 @@ Internal mode, each macro repeated 50 times: **143 passed, 0 failed**, including
   PASS  cleanup  delete the throwaway database          0 ms  container stopped and removed
 ```
 
-Behind it are **112 tests for the puppy plus 19 for the demo app (131 in all)**:
+The native suite covers these classes of checks. The current totals are generated from the latest native self-test above:
 
 - **Tester unit, controller and regression tests:** `DummyValuesTest`, `HttpTesterTest`, `PageScannerTest`, `PlumbingTest`, `ReporterTest`, `LogAnalyzerTest`, `MacroRecorderTest`, `MutationCheckTest`, `ExposureChecksTest`, `SitePlanTest`, `QuickCheckTest`, `CodeCheckTest`, `WebAppTest`, `WrongValuesTest`, `ConnectionCheckTest`, `FrameRecorderTest`, and `SiteCheckTest`. `SiteCheckTest` drives real headless Chrome against local pages to check console errors, broken links, CSS lint and error-page advice.
 - **Failure paths:** `FailurePathsTest` forces every error branch on purpose: a seed that cannot succeed, an unreachable database, a restore blocked partway through (it rolls back completely), an app that dies at start, a page without a submit button, a missing test file.
-- **Real database checks:** `FailurePathsTest` and `InternalDatabaseChecksTest` start a throwaway PostgreSQL in Docker and run with no database mocks. Twelve puppy tests use Docker; the other 100 puppy tests and the 19 demo-app tests run without Docker.
+- **Real database checks:** `FailurePathsTest` and `InternalDatabaseChecksTest` start a throwaway PostgreSQL in Docker and run with no database mocks. The real-database fixture tests require Docker; other tests use the native project runner without the database container.
 - **Hosted mode:** `HostedRelayTest` covers tokens, job lifecycle, malformed input, restart persistence and queue trimming; `HostedRunnerTest` covers secret generation, URL normalization, AES-GCM round trips and tamper rejection.
 - **Desktop:** `DesktopCheckTest` covers the `--trust` refusal, missing scenario handling and platform guards on Windows.
 
@@ -296,7 +302,7 @@ Behind it are **112 tests for the puppy plus 19 for the demo app (131 in all)**:
 
 - **First run on the demo app:** 4 real bugs found by wrong-input checks, hidden from the browser's own validation.
 - **Recorded internal-mode run:** 143 of 143 checks passed, each workflow repeated 50 times, including 25 requests fired at once (exactly 25 rows appeared) and 15 SQL injection attacks (every table intact). The database matched its starting snapshot exactly, including id sequences.
-- **Bug-zoo benchmark:** 21 defects planted on purpose in a small Spring Boot app (9 behaviour, 9 code, 2 weak tests, 1 vulnerable library). In v2, TestThisPuppy found **18 of 21 with a written spec** and **15 of 21 automatically**, against **12 of 21 for all the other tools together** (SonarQube Community, SpotBugs + FindSecBugs, OWASP ZAP and OSV-Scanner). The v2 fixes were designed from the first pass's misses, so the score shows those fixes work, not how the tool does on unseen code. Method, answer key and raw output are in [benchmark/RESULTS.md](benchmark/RESULTS.md), [benchmark/METHOD.md](benchmark/METHOD.md) and [benchmark/COMPARISON.md](benchmark/COMPARISON.md).
+- **Bug-zoo benchmark:** 21 defects planted on purpose in a small Spring Boot app (9 behaviour, 9 code, 2 weak tests, 1 vulnerable library). In v2, TestThisPuppy found **18 of 21 with a written spec** and **15 of 21 automatically**, against **12 of 21 for all the other tools together** (SonarQube Community, SpotBugs + FindSecBugs, OWASP ZAP and OSV-Scanner). The project author created the fixture, answer key and tool. The v2 fixes were designed from the first pass's misses, so this is an author-controlled regression benchmark, not an independent comparison or evidence of performance on unseen code. Method, answer key and raw output are in [benchmark/RESULTS.md](benchmark/RESULTS.md), [benchmark/METHOD.md](benchmark/METHOD.md) and [benchmark/COMPARISON.md](benchmark/COMPARISON.md).
 - **Mutation testing the demo app:** before the tests were strengthened, they ran 99 percent of the lines but caught only 31 of 41 planted bugs; after the fix, the recorded internal and code runs caught 53 of 53 planted bugs.
 - **Three Pillars gate:** a separate companion project caught 41 of 41 planted bugs on a real Java project in about fourteen seconds for zero AI tokens, where one AI-review pass spent about 1,500 tokens. See [kwbingham.com/work/three-pillars](https://kwbingham.com/work/three-pillars).
 
@@ -346,4 +352,4 @@ Concept and direction: Kenneth W. Bingham, rebuilding a test harness he first wr
 
 ## Latest verification
 
-See [December 20, 2026 verification record](docs/VERIFICATION-2026-12-20.md): 209 native tests passed, 211 counted pass rows, no failures or skips, five static review groups (incomplete; not a blanket pass).
+See the [latest generated evidence record](docs/verification-latest.json). Earlier records from [December 20](docs/VERIFICATION-2026-12-20.md) and [December 26](docs/VERIFICATION-2026-12-26.md) are retained as historical, differently scoped checks; do not add their counts to the latest run.

@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "If you use TestThisPuppy in a publication or project report, please credit Testing by TestThisPuppy (https://testthispuppy.com)."
+title: TestThisPuppy
+authors:
+  - name: TestThisPuppy
+type: software
+license: MIT
+url: https://testthispuppy.com
+repository-code: https://github.com/kenbin64/testthispuppy

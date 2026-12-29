@@ -1,0 +1,40 @@
+{
+  "schema": "testthispuppy-native-self-test/v1",
+  "runDate": "2026-12-29",
+  "sourceCommit": "6c62830a85f521d4c5834bc5eb01e8913db5c440",
+  "scope": "unit and module checks on frozen released source",
+  "modules": {
+    "puppy": {
+      "nativeTests": 219,
+      "passed": 219,
+      "failed": 0,
+      "skipped": 0,
+      "suites": 46
+    },
+    "demo-app": {
+      "nativeTests": 19,
+      "passed": 19,
+      "failed": 0,
+      "skipped": 0,
+      "suites": 3
+    }
+  },
+  "nativeTotals": {
+    "nativeTests": 238,
+    "passed": 238,
+    "failed": 0,
+    "skipped": 0
+  },
+  "compilationChecksPassed": 1,
+  "selectedChecks": {
+    "passed": 239,
+    "failed": 0,
+    "skipped": 0,
+    "review": 0
+  },
+  "verificationStatus": "VERIFIED",
+  "outcome": "passed_selected_checks",
+  "behaviorTestsExecuted": true,
+  "sourceReportSha256": "23e18dd4edfd2d6af1bc31b68827c223bc434e049bf5fd3bba3b8322897fdb42",
+  "publicSummary": "238 of 238 native tests passed (219 engine, 19 demo); 0 failed, 0 skipped. Run 2026-12-29; source commit 6c62830. 1 separate compilation check(s) passed. TestThisPuppy reported VERIFIED for the selected unit/module checks."
+}

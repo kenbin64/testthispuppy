@@ -1,6 +1,6 @@
-# TestThisPuppy independent certification
+# TestThisPuppy separate acceptance harness
 
-This harness is independent of the implementation. It generates only disposable, locally owned fixtures and never rewrites the original drive or extra fixture directories. Read-only baseline receipts are identified by exact file path and SHA-256. Every invocation requires a new output directory.
+This test harness is separate from the implementation and exercises frozen code against predefined expectations. It is an author-directed internal acceptance harness, not independent third-party certification or an externally blinded benchmark. It generates only disposable, locally owned fixtures and never rewrites the original drive or extra fixture directories. Read-only baseline receipts are identified by exact file path and SHA-256. Every invocation requires a new output directory.
 
 Run native evidence preparation:
 ```powershell
