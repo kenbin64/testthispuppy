@@ -347,7 +347,11 @@ Dockerfile.hosted, compose.hosted.yml, hosted.*, runner.*   hosted dashboard and
 
 ## Credit
 
-Concept and direction: Kenneth W. Bingham, rebuilding a test harness he first wrote and used at Axis41, Finicity and InComm. Built with the help of Claude AI under a standing directive to be skeptical, to insist on proof, and to allow no claim that is not demonstrated in tested code. The ideas are the author's; the AI implemented and verified them, it did not originate them.
+**Concept and direction: Kenneth W. Bingham.**
+
+I am a software engineering veteran with 15 years of experience, including hands-on work with multiple testing suites. I started this project about 10 years ago, and AI assistants have helped me develop it into the comprehensive testing suite it is today.
+
+TestThisPuppy executes its core testing functions deterministically, without consuming AI tokens. Tokens are used only when an AI assistant is directly involved, such as interpreting results, proposing tests, or assisting with repairs. The testing engines themselves can operate entirely without AI.
 
 
 ## Latest verification
