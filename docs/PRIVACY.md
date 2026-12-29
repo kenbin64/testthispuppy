@@ -10,6 +10,10 @@ The standard desktop workbench and VS Code extension run testing on your own com
 
 The public browser lint demo processes pasted source in your browser. It does not upload that source or its lint results to our server. The separately selected HTTP demo sends requests directly from your browser to the authorized address you enter, with browser credentials omitted; that target may receive the request body and other normal HTTP request data.
 
+## Website agreement and browsing
+
+Browsing and reading the website requires no agreement. Browser testing tools require an affirmative acknowledgment; the acknowledgment lives only in the current tab's JavaScript memory while the page is active. It is not transmitted to TestThisPuppy or held on our server, does not set a cookie or use persistent browser storage, and is cleared on reload or when the page or tab closes. The official source download form asks for a separate affirmative checkbox but does not submit an acceptance value or identity. Any optional acknowledgment record in the installed local application is a separate local workflow, not a site record.
+
 ## Hosting and usage statistics
 
 TestThisPuppy.com is hosted on Cloudflare. There is no separate TestThisPuppy analytics, advertising or tracking system. Any website usage or performance statistics available to the project come from Cloudflare's own services. Cloudflare's free Web Analytics beacon provides aggregate usage and performance information. Cloudflare may process ordinary request/security information and may set necessary service or security cookies according to its own policies. The reviewed homepage did not issue a Set-Cookie header on December 29, 2026; this is an observation, not a guarantee that Cloudflare can never set a cookie. The website remembers the sound preference in your own browser's local storage.
