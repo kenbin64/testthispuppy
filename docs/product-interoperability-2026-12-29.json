@@ -1,0 +1,1322 @@
+{
+  "scope": "Developer-controlled actual product execution against disposable fixtures; not independent certification. Expected red/incomplete receipts are correct tool outcomes, not passing target tests. Separate from native source self-test.",
+  "date": "2026-12-29",
+  "sourceCommit": "b7f7fabce894672a06061348b220751ad41ff459",
+  "crossRunnerCommit": "f4e253a5a43ef594990172758a042179810c5fa8",
+  "functional": {
+    "ranAt": "2026-12-29T05:53:24",
+    "passed": 52,
+    "failed": 0,
+    "skipped": 0,
+    "review": 0,
+    "kindCounts": {
+      "setup": 3,
+      "network": 4,
+      "http": 6,
+      "errors": 2,
+      "race": 1,
+      "browser": 2,
+      "wrong": 6,
+      "injection": 18,
+      "macro": 6,
+      "cleanup": 2,
+      "mutation": 1,
+      "log": 1
+    },
+    "sumOfRowMillis": 46048,
+    "rows": [
+      {
+        "index": 1,
+        "kind": "setup",
+        "name": "setup fixture 1",
+        "status": "pass",
+        "millis": 3267,
+        "detail": "Fixture detail redacted; native verdict preserved",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "setup",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 2,
+        "kind": "setup",
+        "name": "setup fixture 2",
+        "status": "pass",
+        "millis": 4913,
+        "detail": "Fixture detail redacted; native verdict preserved",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "setup",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 3,
+        "kind": "network",
+        "name": "network fixture 1",
+        "status": "pass",
+        "millis": 1,
+        "detail": "Fixture detail redacted; native verdict preserved",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "network",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 4,
+        "kind": "network",
+        "name": "network fixture 2",
+        "status": "pass",
+        "millis": 0,
+        "detail": "Fixture detail redacted; native verdict preserved",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "network",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 5,
+        "kind": "network",
+        "name": "network fixture 3",
+        "status": "pass",
+        "millis": 25,
+        "detail": "Fixture detail redacted; native verdict preserved",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "network",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 6,
+        "kind": "network",
+        "name": "network fixture 4",
+        "status": "pass",
+        "millis": 36,
+        "detail": "Fixture detail redacted; native verdict preserved",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "network",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 7,
+        "kind": "setup",
+        "name": "setup fixture 3",
+        "status": "pass",
+        "millis": 29,
+        "detail": "Fixture detail redacted; native verdict preserved",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "setup",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 8,
+        "kind": "http",
+        "name": "list customers",
+        "status": "pass",
+        "millis": 156,
+        "detail": "status 200 (expected 200)",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "http",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 9,
+        "kind": "http",
+        "name": "read a seeded customer",
+        "status": "pass",
+        "millis": 21,
+        "detail": "status 200 (expected 200)",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "http",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 10,
+        "kind": "http",
+        "name": "a missing customer is 404",
+        "status": "pass",
+        "millis": 8,
+        "detail": "status 404 (expected 404)",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "http",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 11,
+        "kind": "http",
+        "name": "create a customer",
+        "status": "pass",
+        "millis": 49,
+        "detail": "status 201 (expected 201)",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "http",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 12,
+        "kind": "http",
+        "name": "reject a customer with no email",
+        "status": "pass",
+        "millis": 4,
+        "detail": "status 400 (expected 400)",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "http",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 13,
+        "kind": "http",
+        "name": "list orders",
+        "status": "pass",
+        "millis": 11,
+        "detail": "status 200 (expected 200)",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "http",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 14,
+        "kind": "errors",
+        "name": "errors fixture 1",
+        "status": "pass",
+        "millis": 16,
+        "detail": "Fixture detail redacted; native verdict preserved",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "errors",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 15,
+        "kind": "errors",
+        "name": "errors fixture 2",
+        "status": "pass",
+        "millis": 9,
+        "detail": "Fixture detail redacted; native verdict preserved",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "errors",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 16,
+        "kind": "race",
+        "name": "25 POST /api/customers at once",
+        "status": "pass",
+        "millis": 58,
+        "detail": "25 of 25 succeeded; customer grew by 25 (exact)",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "race",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 17,
+        "kind": "browser",
+        "name": "fill the customer form",
+        "status": "pass",
+        "millis": 1729,
+        "detail": "filled 3 fields; page said \"Saved customer 30\"",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "browser",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 18,
+        "kind": "wrong",
+        "name": "wrong fixture 1",
+        "status": "pass",
+        "millis": 662,
+        "detail": "Fixture detail redacted; native verdict preserved",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "wrong",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 19,
+        "kind": "wrong",
+        "name": "wrong fixture 2",
+        "status": "pass",
+        "millis": 616,
+        "detail": "Fixture detail redacted; native verdict preserved",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "wrong",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 20,
+        "kind": "injection",
+        "name": "injection fixture 1",
+        "status": "pass",
+        "millis": 612,
+        "detail": "Fixture detail redacted; native verdict preserved",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "injection",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 21,
+        "kind": "injection",
+        "name": "injection fixture 2",
+        "status": "pass",
+        "millis": 665,
+        "detail": "Fixture detail redacted; native verdict preserved",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "injection",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 22,
+        "kind": "injection",
+        "name": "injection fixture 3",
+        "status": "pass",
+        "millis": 607,
+        "detail": "Fixture detail redacted; native verdict preserved",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "injection",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 23,
+        "kind": "injection",
+        "name": "injection fixture 4",
+        "status": "pass",
+        "millis": 616,
+        "detail": "Fixture detail redacted; native verdict preserved",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "injection",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 24,
+        "kind": "injection",
+        "name": "injection fixture 5",
+        "status": "pass",
+        "millis": 647,
+        "detail": "Fixture detail redacted; native verdict preserved",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "injection",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 25,
+        "kind": "injection",
+        "name": "injection fixture 6",
+        "status": "pass",
+        "millis": 664,
+        "detail": "Fixture detail redacted; native verdict preserved",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "injection",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 26,
+        "kind": "injection",
+        "name": "injection fixture 7",
+        "status": "pass",
+        "millis": 651,
+        "detail": "Fixture detail redacted; native verdict preserved",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "injection",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 27,
+        "kind": "injection",
+        "name": "injection fixture 8",
+        "status": "pass",
+        "millis": 609,
+        "detail": "Fixture detail redacted; native verdict preserved",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "injection",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 28,
+        "kind": "injection",
+        "name": "injection fixture 9",
+        "status": "pass",
+        "millis": 582,
+        "detail": "Fixture detail redacted; native verdict preserved",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "injection",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 29,
+        "kind": "browser",
+        "name": "fill the order form",
+        "status": "pass",
+        "millis": 1172,
+        "detail": "filled 4 fields; page said \"Saved order 4\"",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "browser",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 30,
+        "kind": "wrong",
+        "name": "wrong fixture 3",
+        "status": "pass",
+        "millis": 1034,
+        "detail": "Fixture detail redacted; native verdict preserved",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "wrong",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 31,
+        "kind": "wrong",
+        "name": "wrong fixture 4",
+        "status": "pass",
+        "millis": 1041,
+        "detail": "Fixture detail redacted; native verdict preserved",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "wrong",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 32,
+        "kind": "wrong",
+        "name": "wrong fixture 5",
+        "status": "pass",
+        "millis": 1039,
+        "detail": "Fixture detail redacted; native verdict preserved",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "wrong",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 33,
+        "kind": "wrong",
+        "name": "wrong fixture 6",
+        "status": "pass",
+        "millis": 1055,
+        "detail": "Fixture detail redacted; native verdict preserved",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "wrong",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 34,
+        "kind": "injection",
+        "name": "injection fixture 10",
+        "status": "pass",
+        "millis": 954,
+        "detail": "Fixture detail redacted; native verdict preserved",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "injection",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 35,
+        "kind": "injection",
+        "name": "injection fixture 11",
+        "status": "pass",
+        "millis": 992,
+        "detail": "Fixture detail redacted; native verdict preserved",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "injection",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 36,
+        "kind": "injection",
+        "name": "injection fixture 12",
+        "status": "pass",
+        "millis": 1031,
+        "detail": "Fixture detail redacted; native verdict preserved",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "injection",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 37,
+        "kind": "macro",
+        "name": "customer-then-order #1",
+        "status": "pass",
+        "millis": 1456,
+        "detail": "14 steps passed",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "macro",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 38,
+        "kind": "macro",
+        "name": "customer-then-order #2",
+        "status": "pass",
+        "millis": 1380,
+        "detail": "14 steps passed",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "macro",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 39,
+        "kind": "macro",
+        "name": "customer-then-order #3",
+        "status": "pass",
+        "millis": 1365,
+        "detail": "14 steps passed",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "macro",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 40,
+        "kind": "macro",
+        "name": "refuses-bad-email #1",
+        "status": "pass",
+        "millis": 438,
+        "detail": "7 steps passed",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "macro",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 41,
+        "kind": "macro",
+        "name": "refuses-bad-email #2",
+        "status": "pass",
+        "millis": 418,
+        "detail": "7 steps passed",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "macro",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 42,
+        "kind": "macro",
+        "name": "refuses-bad-email #3",
+        "status": "pass",
+        "millis": 408,
+        "detail": "7 steps passed",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "macro",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 43,
+        "kind": "injection",
+        "name": "injection fixture 13",
+        "status": "pass",
+        "millis": 20,
+        "detail": "Fixture detail redacted; native verdict preserved",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "injection",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 44,
+        "kind": "injection",
+        "name": "injection fixture 14",
+        "status": "pass",
+        "millis": 18,
+        "detail": "Fixture detail redacted; native verdict preserved",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "injection",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 45,
+        "kind": "injection",
+        "name": "injection fixture 15",
+        "status": "pass",
+        "millis": 18,
+        "detail": "Fixture detail redacted; native verdict preserved",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "injection",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 46,
+        "kind": "injection",
+        "name": "injection fixture 16",
+        "status": "pass",
+        "millis": 24,
+        "detail": "Fixture detail redacted; native verdict preserved",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "injection",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 47,
+        "kind": "injection",
+        "name": "injection fixture 17",
+        "status": "pass",
+        "millis": 20,
+        "detail": "Fixture detail redacted; native verdict preserved",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "injection",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 48,
+        "kind": "injection",
+        "name": "injection fixture 18",
+        "status": "pass",
+        "millis": 21,
+        "detail": "Fixture detail redacted; native verdict preserved",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "injection",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 49,
+        "kind": "cleanup",
+        "name": "restore the database",
+        "status": "pass",
+        "millis": 130,
+        "detail": "deleted 52, set back 0, put back 0, reset 2 sequences; database matches the snapshot exactly (0 rows)",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "cleanup",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 50,
+        "kind": "cleanup",
+        "name": "delete the throwaway database",
+        "status": "pass",
+        "millis": 0,
+        "detail": "container stopped and removed",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "cleanup",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 51,
+        "kind": "mutation",
+        "name": "test the tests: 53 of 53 planted bugs caught (100%)",
+        "status": "pass",
+        "millis": 14751,
+        "detail": "needs 80% to pass; each bug not caught is listed below",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "mutation",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      },
+      {
+        "index": 52,
+        "kind": "log",
+        "name": "read the app log",
+        "status": "pass",
+        "millis": 0,
+        "detail": "no stack traces; 0 ERROR line(s)",
+        "executionStatus": "COMPLETED",
+        "verificationStatus": "VERIFIED",
+        "runner": "log",
+        "counts": {
+          "discovered": null,
+          "passed": null,
+          "failed": null,
+          "skipped": null,
+          "todo": null,
+          "cancelled": null
+        },
+        "confirmedTestsExecuted": false
+      }
+    ],
+    "rawReport": {
+      "sha256": "5ca76a47228ddb0618d426bd00e1d3b5167e5ea282cdb857f954dadd190a86aa",
+      "bytes": 41531
+    },
+    "consoleLog": {
+      "sha256": "862d2cd9e1533b02d105774b8e79f93a0961ea43c6b12e2f8c0c7e4a70bd31c9",
+      "bytes": 9378
+    },
+    "buildLog": {
+      "sha256": "7fd42348d0c4dfc72fbab6b175a228c9aa4e1ae239c42c4b3b7b688efbdc89f8",
+      "bytes": 5169
+    },
+    "configuration": {
+      "sha256": "fe264729436f0ead0cc565a69fa3e16d4b4e2350ec20320302879a28589ed32c",
+      "bytes": 2552
+    }
+  },
+  "pit": {
+    "mutantsGenerated": 53,
+    "mutantsKilled": 53,
+    "mutationScorePercent": 100,
+    "mutatedClassLinesCovered": 79,
+    "mutatedClassLinesTotal": 79,
+    "testsExamined": 8,
+    "mutationTriggeredRuns": 91,
+    "nativeXml": {
+      "sha256": "8f0bc6f6006037afb7357f71d03521b12522294741f06506c4def77bb6aa0093",
+      "bytes": 43973
+    }
+  },
+  "browserApiAdapters": {
+    "matched": 5,
+    "mismatched": 0,
+    "cases": [
+      {
+        "id": "API-green",
+        "expectedExit": 0,
+        "actualExit": 0,
+        "expectedBehavior": true,
+        "actualBehavior": true,
+        "status": "PASS",
+        "elapsedSeconds": 6.362,
+        "receipt": {
+          "sha256": "7182488da27c7ae07823472dcb4231da74b191b9c494abff0fdc773f9c678cff",
+          "bytes": 3401
+        },
+        "launcherLog": {
+          "sha256": "8c1485c088b0c2d93bc36807ed6e3c1959613df49529930d8cbfeb0eb2f82717",
+          "bytes": 136
+        },
+        "rows": [
+          {
+            "kind": "api-assertion",
+            "status": "pass",
+            "millis": 40,
+            "verificationStatus": "VERIFIED",
+            "runner": "api-assertion"
+          }
+        ]
+      },
+      {
+        "id": "API-red",
+        "expectedExit": 1,
+        "actualExit": 1,
+        "expectedBehavior": true,
+        "actualBehavior": true,
+        "status": "PASS",
+        "elapsedSeconds": 3.082,
+        "receipt": {
+          "sha256": "7d95f3b0c1933f15341d320605de9830a4bf8372f05bc38ccef710eb831e9b21",
+          "bytes": 3393
+        },
+        "launcherLog": {
+          "sha256": "85c985d4b8ffb71a40dbb3c747ba28a7c102430b4782777a16456f3cfcded1eb",
+          "bytes": 134
+        },
+        "rows": [
+          {
+            "kind": "api-assertion",
+            "status": "fail",
+            "millis": 47,
+            "verificationStatus": "FAILED",
+            "runner": "api-assertion"
+          }
+        ]
+      },
+      {
+        "id": "BROWSER-green",
+        "expectedExit": 0,
+        "actualExit": 0,
+        "expectedBehavior": true,
+        "actualBehavior": true,
+        "status": "PASS",
+        "elapsedSeconds": 5.875,
+        "receipt": {
+          "sha256": "1a152ddbc1f697c71aa33ae77fb14523a0b6e86a18359f0307f437575c0dbba0",
+          "bytes": 6458
+        },
+        "launcherLog": {
+          "sha256": "9d01b9338f6888e6770068c627b477b4e7d7120f08b81c4571278790a9f1ba79",
+          "bytes": 741
+        },
+        "rows": [
+          {
+            "kind": "browser-operation",
+            "status": "pass",
+            "millis": 919,
+            "verificationStatus": "VERIFIED",
+            "runner": "browser-operation"
+          },
+          {
+            "kind": "browser-operation",
+            "status": "pass",
+            "millis": 166,
+            "verificationStatus": "VERIFIED",
+            "runner": "browser-operation"
+          },
+          {
+            "kind": "browser-operation",
+            "status": "pass",
+            "millis": 124,
+            "verificationStatus": "VERIFIED",
+            "runner": "browser-operation"
+          },
+          {
+            "kind": "browser-assertion",
+            "status": "pass",
+            "millis": 45,
+            "verificationStatus": "VERIFIED",
+            "runner": "browser-assertion"
+          }
+        ]
+      },
+      {
+        "id": "BROWSER-red",
+        "expectedExit": 1,
+        "actualExit": 1,
+        "expectedBehavior": true,
+        "actualBehavior": true,
+        "status": "PASS",
+        "elapsedSeconds": 11.224,
+        "receipt": {
+          "sha256": "329b6fe792b21f7d9b8d5bd01dd94d5d03469a969672763a3ca880b3718e21c8",
+          "bytes": 6965
+        },
+        "launcherLog": {
+          "sha256": "e2aec992e23aabad7a745bec49f6ad7623e5fd71ec38220a19ca0101a0ec75ee",
+          "bytes": 739
+        },
+        "rows": [
+          {
+            "kind": "browser-operation",
+            "status": "pass",
+            "millis": 615,
+            "verificationStatus": "VERIFIED",
+            "runner": "browser-operation"
+          },
+          {
+            "kind": "browser-operation",
+            "status": "pass",
+            "millis": 155,
+            "verificationStatus": "VERIFIED",
+            "runner": "browser-operation"
+          },
+          {
+            "kind": "browser-operation",
+            "status": "pass",
+            "millis": 135,
+            "verificationStatus": "VERIFIED",
+            "runner": "browser-operation"
+          },
+          {
+            "kind": "browser-assertion",
+            "status": "fail",
+            "millis": 5403,
+            "verificationStatus": "FAILED",
+            "runner": "browser-assertion"
+          }
+        ]
+      },
+      {
+        "id": "BROWSER-map",
+        "expectedExit": 3,
+        "actualExit": 3,
+        "expectedBehavior": false,
+        "actualBehavior": false,
+        "status": "PASS",
+        "elapsedSeconds": 6.122,
+        "receipt": {
+          "sha256": "ea470c39129c051ce58834d613c40f94c03773cfdbcb7f836181655290700aac",
+          "bytes": 4038
+        },
+        "launcherLog": {
+          "sha256": "fe9286d377b4719bfda0f38dda7bfee090b90a477522235836393e7b64202d97",
+          "bytes": 739
+        },
+        "rows": [
+          {
+            "kind": "browser-map",
+            "status": "pass",
+            "millis": 2427,
+            "verificationStatus": "VERIFIED",
+            "runner": "browser-map"
+          }
+        ]
+      }
+    ],
+    "rawSummary": {
+      "sha256": "aa037b631ce07814c4dcb094e2ddff98a0a9822e02236e516184f1d9b4537afe",
+      "bytes": 18021
+    }
+  },
+  "crossRunner": {
+    "matched": 37,
+    "mismatched": 0,
+    "unverified": 4,
+    "additionalNativeCasesMatched": 7,
+    "requestHashesVerified": 41,
+    "reportedArtifactHashesVerified": 48,
+    "companion": {
+      "sha256": "6f9a9e1c04a7c4ab82f5928e62fc48a50b0f095ba70c72f4ab42558b53f95754",
+      "bytes": 211577
+    }
+  },
+  "limits": [
+    "No upstream independent certification; no universal coverage guarantee.",
+    "Four harness cases remain unverified (T014 T015 T016 T022).",
+    "OSV live advisory lookup and every optional adapter/environment were not exercised in this run.",
+    "Raw originals retained privately; publication removes local paths, secrets and payload strings. Row timings are observed on one machine, not service-level guarantees."
+  ],
+  "audit": {
+    "operator": "Kenneth Bingham authorized the developer-controlled verification; AI-assisted orchestration, locally executed by actual TestThisPuppy and native runners.",
+    "identityVerification": "Not authenticated; this is accompanying execution context, not a signed identity receipt.",
+    "runTimestamp": "2026-12-29T05:53:24",
+    "timestampZone": "Local report timestamp; offset not part of original record.",
+    "actionsTaken": [
+      "Executed frozen-release fixtures; restored initial disposable database state; removed throwaway container. No production code fixes applied during verification."
+    ],
+    "recommendedActions": [
+      "Implement genuine adapters for the four unverified contracts; verify optional advisory and platform coverage separately.",
+      "Add consistent structured per-run and per-step audit metadata; do not infer unrecorded identity, command versions or timestamps."
+    ],
+    "tools": [
+      "TestThisPuppy local runner",
+      "Maven (offline build)",
+      "Testcontainers 1.21.4",
+      "Docker Desktop 29.10.2",
+      "PostgreSQL 16",
+      "Selenium/Chromium 159.0.8154.113",
+      "PIT actual native XML",
+      "Node, pytest, unittest, .NET/xUnit, Maven Surefire/JUnit, Vitest, TypeScript (see cross-runner receipt)"
+    ]
+  }
+}

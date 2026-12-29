@@ -1,0 +1,69 @@
+Sanitized excerpt of actual TestThisPuppy process stdout/stderr. Private paths and fixture payloads removed. Original SHA256: 862d2cd9e1533b02d105774b8e79f93a0961ea43c6b12e2f8c0c7e4a70bd31c9
+
+WARNING: Unable to find CDP implementation matching 159
+    >> Generated 1 Killed 1 (100%)
+    >> Generated 1 Killed 1 (100%)
+    >> Generated 9 Killed 9 (100%)
+    >> Generated 11 Killed 11 (100%)
+    >> Generated 4 Killed 4 (100%)
+    >> Generated 1 Killed 1 (100%)
+    >> Generated 15 Killed 15 (100%)
+    >> Generated 11 Killed 11 (100%)
+    >> Line Coverage (for mutated classes only): 79/79 (100%)
+    >> 8 tests examined
+    >> Generated 53 mutations Killed 53 (100%)
+    >> Mutations with no coverage 0. Test strength 100%
+    >> Ran 91 tests (1.72 tests per mutation)
+  PASS  setup  [fixture detail redacted]  3267 ms
+  PASS  setup  [fixture detail redacted]  4913 ms
+  PASS  network  [fixture detail redacted]  1 ms
+  PASS  network  [fixture detail redacted]  0 ms
+  PASS  network  [fixture detail redacted]  25 ms
+  PASS  network  [fixture detail redacted]  36 ms
+  PASS  setup  [fixture detail redacted]  29 ms
+  PASS  http     list customers                       156 ms  status 200 (expected 200)
+  PASS  http     read a seeded customer                21 ms  status 200 (expected 200)
+  PASS  http     a missing customer is 404              8 ms  status 404 (expected 404)
+  PASS  http     create a customer                     49 ms  status 201 (expected 201)
+  PASS  http     reject a customer with no email        4 ms  status 400 (expected 400)
+  PASS  http     list orders                           11 ms  status 200 (expected 200)
+  PASS  errors  [fixture detail redacted]  16 ms
+  PASS  errors  [fixture detail redacted]  9 ms
+  PASS  race     25 POST /api/customers at once        58 ms  25 of 25 succeeded; customer grew by 25 (exact)
+  PASS  browser  fill the customer form              1729 ms  filled 3 fields; page said "Saved customer 30"
+  PASS  wrong  [fixture detail redacted]  662 ms
+  PASS  wrong  [fixture detail redacted]  616 ms
+  PASS  injection  [fixture detail redacted]  612 ms
+  PASS  injection  [fixture detail redacted]  665 ms
+  PASS  injection  [fixture detail redacted]  607 ms
+  PASS  injection  [fixture detail redacted]  616 ms
+  PASS  injection  [fixture detail redacted]  647 ms
+  PASS  injection  [fixture detail redacted]  664 ms
+  PASS  injection  [fixture detail redacted]  651 ms
+  PASS  injection  [fixture detail redacted]  609 ms
+  PASS  injection  [fixture detail redacted]  582 ms
+  PASS  browser  fill the order form                 1172 ms  filled 4 fields; page said "Saved order 4"
+  PASS  wrong  [fixture detail redacted]  1034 ms
+  PASS  wrong  [fixture detail redacted]  1041 ms
+  PASS  wrong  [fixture detail redacted]  1039 ms
+  PASS  wrong  [fixture detail redacted]  1055 ms
+  PASS  injection  [fixture detail redacted]  954 ms
+  PASS  injection  [fixture detail redacted]  992 ms
+  PASS  injection  [fixture detail redacted]  1031 ms
+  PASS  macro    customer-then-order #1              1456 ms  14 steps passed
+  PASS  macro    customer-then-order #2              1380 ms  14 steps passed
+  PASS  macro    customer-then-order #3              1365 ms  14 steps passed
+  PASS  macro    refuses-bad-email #1                 438 ms  7 steps passed
+  PASS  macro    refuses-bad-email #2                 418 ms  7 steps passed
+  PASS  macro    refuses-bad-email #3                 408 ms  7 steps passed
+  PASS  injection  [fixture detail redacted]  20 ms
+  PASS  injection  [fixture detail redacted]  18 ms
+  PASS  injection  [fixture detail redacted]  18 ms
+  PASS  injection  [fixture detail redacted]  24 ms
+  PASS  injection  [fixture detail redacted]  20 ms
+  PASS  injection  [fixture detail redacted]  21 ms
+  PASS  cleanup  restore the database                 130 ms  deleted 52, set back 0, put back 0, reset 2 sequences; database matches the snapshot exactly (0 rows)
+  PASS  cleanup  delete the throwaway database          0 ms  container stopped and removed
+  PASS  mutation test the tests: 53 of 53 planted bugs caught (100%) 14751 ms  needs 80% to pass; each bug not caught is listed below
+  PASS  log      read the app log                       0 ms  no stack traces; 0 ERROR line(s)
+  52 passed, 0 failed

@@ -26,3 +26,5 @@ The VS Code extension runs the configured local TestThisPuppy engine. Your sourc
 ## Development
 
 Run `npm test` for deterministic extension core tests. The extension has no npm runtime dependencies. Open this directory in VS Code and use F5 with the provided launch configuration to run an isolated development host. Official packaging, when VSCE is locally available: `vsce package`. Verify the final publisher, license and package contents before publication. Never publish without explicit human approval.
+
+Actual product interoperability evidence including executed test results, logs, timings, reproducibility and explicit gaps: [December 29, 2026 report](https://github.com/kenbin64/testthispuppy/blob/main/docs/PRODUCT-INTEROPERABILITY-2026-12-29.md).

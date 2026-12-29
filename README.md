@@ -369,3 +369,5 @@ TestThisPuppy executes its core testing functions deterministically, without con
 ## Latest verification
 
 See the [latest generated evidence record](docs/verification-latest.json). Earlier records from [December 20](docs/VERIFICATION-2026-12-20.md) and [December 26](docs/VERIFICATION-2026-12-26.md) are retained as historical, differently scoped checks; do not add their counts to the latest run.
+
+**Actual product interoperability (December 29, 2026).** 52/52 functional result rows passed; PIT killed 53/53 generated mutants in the demo fixture; 5/5 browser/API contracts matched; 37/41 certification contracts matched (4 explicitly unverified, 0 mismatches), and 7/7 additional native runner contracts matched. See [the actual execution method, logs, timings, native reports and machine-readable evidence](docs/PRODUCT-INTEROPERABILITY-2026-12-29.md). Expected failures and incomplete results are included; this is not independent certification or a universal coverage guarantee.
