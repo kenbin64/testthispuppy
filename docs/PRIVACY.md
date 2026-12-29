@@ -26,6 +26,10 @@ TestThisPuppy.com is hosted on Cloudflare. There is no separate TestThisPuppy an
 
 See [Cloudflare Web Analytics](https://developers.cloudflare.com/web-analytics/about/), [data collection](https://developers.cloudflare.com/web-analytics/data-metrics/data-origin-and-collection/), [Cloudflare cookie guidance](https://developers.cloudflare.com/fundamentals/reference/policies-compliances/cloudflare-cookies/), and [Cloudflare privacy policy](https://www.cloudflare.com/privacypolicy/).
 
+## Upstream vendors and services
+
+TestThisPuppy integrates established, publicly documented open-source testing engines and native toolchains. We select established tools; we do not independently police, certify or speak for their individual privacy policies, terms of service, security practices or handling of information. Each vendor or service retains its own applicable terms. Consult the vendor directly using the [upstream source and license inventory](https://github.com/kenbin64/testthispuppy/blob/main/docs/OPEN-SOURCE-TOOLS.md) and apply your own organization's approved tooling policy. Selecting a widely used tool is not a guarantee of its security, privacy or suitability. Optional supporting infrastructure and external services may have different licenses, terms or privacy practices from the MIT-licensed original integration.
+
 ## Optional networked features and contact
 
 The optional hosted dashboard/relay is a separate explicitly configured workflow that stores encrypted job information, progress and results. Optional AI explanations use your selected AI provider only when enabled; dependency downloads or advisory lookups, reviewed project scripts, and tests directed at authorized network targets may communicate with those services. External links and the optional YouTube video are subject to those services' policies. If you email us, your message and contact details are processed by the relevant email providers. Do not send confidential source, credentials or production data.
