@@ -6,6 +6,12 @@ Updated December 29, 2026.
 
 The standard desktop workbench and VS Code extension run testing on your own computer through the local TestThisPuppy runner. Source code, test data, and reports are not uploaded to a TestThisPuppy server by the default local workflow. Results and settings may be stored locally. The workbench uses browser session storage for its local access token and local storage for the sound preference. The browser communicates with the local runner, not a remote testing service.
 
+## AI access is the user's choice
+
+The default deterministic testing workflow runs local software on your computer. Its testing engines do not require an AI model, consume AI tokens or transmit source code, test data or reports to AI vendors. An AI coding assistant does not gain access to your source merely because TestThisPuppy tests it. An assistant may read anything you independently authorize it to access, including source or reports you share. That access is the user's choice and is governed by the separate AI provider's policies.
+
+The optional failure-analysis configuration (ai.analysis=claude, off by default) sends selected failed-test evidence and log-analysis excerpts to the configured Anthropic service after a failure. Do not enable it for confidential data without an approved review. Separate explicitly configured hosted workflows and reviewed project code or native tools may use authorized network connections. TestThisPuppy is not a network sandbox and does not prevent a separately authorized AI tool from reading or transmitting data.
+
 ## Browser-only demo
 
 The public browser lint demo processes pasted source in your browser. It does not upload that source or its lint results to our server. The separately selected HTTP demo sends requests directly from your browser to the authorized address you enter, with browser credentials omitted; that target may receive the request body and other normal HTTP request data.
