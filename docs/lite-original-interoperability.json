@@ -1,0 +1,102 @@
+{
+  "operator": "AI-assisted actual local browser run; not authenticated",
+  "browser": "159.0.8154.113",
+  "scope": "Actual current Lite files served on loopback, no external network allowed; synthetic fixture",
+  "sourceHashes": {
+    "index.html": "52380a110998e3700999d029c796cd37a1d13cf9911d45751dba0fd0dbebbce7",
+    "lite.js": "6fd93ae2981e562dced1698d6609ab16d748cbc4dbde8dcdc1ad8ba7e63218f1"
+  },
+  "results": [
+    {
+      "startUtc": "2026-12-29T13:10:23.078345+00:00",
+      "endUtc": "2026-12-29T13:10:23.217065+00:00",
+      "millis": 139,
+      "observedDisposition": "good",
+      "expectedDisposition": "good",
+      "summary": "Finished: nothing found.",
+      "contractMatched": true,
+      "tool": "ESLint"
+    },
+    {
+      "startUtc": "2026-12-29T13:10:23.345694+00:00",
+      "endUtc": "2026-12-29T13:10:23.455676+00:00",
+      "millis": 110,
+      "observedDisposition": "bad",
+      "expectedDisposition": "bad",
+      "summary": "Finished: something to fix (1 issue).",
+      "contractMatched": true,
+      "tool": "ESLint"
+    },
+    {
+      "startUtc": "2026-12-29T13:10:23.628354+00:00",
+      "endUtc": "2026-12-29T13:10:23.721757+00:00",
+      "millis": 93,
+      "observedDisposition": "good",
+      "expectedDisposition": "good",
+      "summary": "Finished: nothing found.",
+      "contractMatched": true,
+      "tool": "CSSTree"
+    },
+    {
+      "startUtc": "2026-12-29T13:10:23.847305+00:00",
+      "endUtc": "2026-12-29T13:10:23.945563+00:00",
+      "millis": 98,
+      "observedDisposition": "bad",
+      "expectedDisposition": "bad",
+      "summary": "Finished: something to fix (1 issue).",
+      "contractMatched": true,
+      "tool": "CSSTree"
+    },
+    {
+      "startUtc": "2026-12-29T13:10:24.497810+00:00",
+      "endUtc": "2026-12-29T13:10:24.633770+00:00",
+      "millis": 136,
+      "observedDisposition": "bad",
+      "expectedDisposition": "bad",
+      "summary": "Finished: 1 passed, 1 failed.",
+      "contractMatched": true,
+      "tool": "browser fetch"
+    }
+  ],
+  "observedHttpFixtureRequests": [
+    {
+      "method": "GET",
+      "path": "/cart-test",
+      "cookiePresent": false
+    },
+    {
+      "method": "GET",
+      "path": "/cart-test",
+      "cookiePresent": false
+    }
+  ],
+  "lintRequestsAfterInitialLoad": [
+    {
+      "method": "GET",
+      "path": "/testthispuppy/puppy-bark.wav",
+      "cookiePresent": false
+    },
+    {
+      "method": "GET",
+      "path": "/favicon.ico",
+      "cookiePresent": false
+    },
+    {
+      "method": "GET",
+      "path": "/testthispuppy/puppy-sad-sheet.png",
+      "cookiePresent": false
+    },
+    {
+      "method": "GET",
+      "path": "/testthispuppy/puppy-whimper.wav",
+      "cookiePresent": false
+    }
+  ],
+  "allContractsMatched": true,
+  "actionsTaken": [
+    "No changes or fixes applied; disposable local server closed."
+  ],
+  "actionsRecommended": [
+    "Treat lint as static analysis, not behavioral proof."
+  ]
+}

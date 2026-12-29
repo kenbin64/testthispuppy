@@ -1,0 +1,161 @@
+{
+  "siteTermsBeforeUse": true,
+  "enginesDefaultAllowed": true,
+  "disabledInvocations": 0,
+  "actualEnabledInvocations": {
+    "css": 2,
+    "js": 1
+  },
+  "receipts": [
+    {
+      "disposition": "USER_DISABLED",
+      "kind": "code",
+      "runId": "453a02ae-e487-4e5b-aec1-b1d2413e9380",
+      "tool": {
+        "name": "ESLint",
+        "version": "10.15.0"
+      },
+      "resultRows": 1,
+      "elapsedMs": 0,
+      "vendorPolicy": [
+        {
+          "name": "ESLint",
+          "allowed": false,
+          "selection": "USER_DISABLED",
+          "selectionProvenance": "browser UI selection; operator unauthenticated"
+        },
+        {
+          "name": "CSSTree Validator",
+          "allowed": true,
+          "selection": "ALLOWED",
+          "selectionProvenance": "browser UI selection; operator unauthenticated"
+        }
+      ]
+    },
+    {
+      "disposition": "PASSED_STATIC_CHECKS",
+      "kind": "code",
+      "runId": "66851e31-299c-46cf-b0cb-6f4f48bdf205",
+      "tool": {
+        "name": "ESLint",
+        "version": "10.15.0"
+      },
+      "resultRows": 0,
+      "elapsedMs": 31,
+      "vendorPolicy": [
+        {
+          "name": "ESLint",
+          "allowed": true,
+          "selection": "ALLOWED",
+          "selectionProvenance": "browser UI selection; operator unauthenticated"
+        },
+        {
+          "name": "CSSTree Validator",
+          "allowed": true,
+          "selection": "ALLOWED",
+          "selectionProvenance": "browser UI selection; operator unauthenticated"
+        }
+      ]
+    },
+    {
+      "disposition": "USER_DISABLED",
+      "kind": "code",
+      "runId": "80248739-1ef4-4cf3-a1b8-a8dba573435f",
+      "tool": {
+        "name": "CSSTree Validator",
+        "version": "4.0.1 (bundled asset inventory)"
+      },
+      "resultRows": 1,
+      "elapsedMs": 0,
+      "vendorPolicy": [
+        {
+          "name": "ESLint",
+          "allowed": true,
+          "selection": "ALLOWED",
+          "selectionProvenance": "browser UI selection; operator unauthenticated"
+        },
+        {
+          "name": "CSSTree Validator",
+          "allowed": false,
+          "selection": "USER_DISABLED",
+          "selectionProvenance": "browser UI selection; operator unauthenticated"
+        }
+      ]
+    },
+    {
+      "disposition": "PASSED_STATIC_CHECKS",
+      "kind": "code",
+      "runId": "1e11aaa7-3d99-4b19-b25b-4da96def2321",
+      "tool": {
+        "name": "CSSTree Validator",
+        "version": "4.0.1 (bundled asset inventory)"
+      },
+      "resultRows": 0,
+      "elapsedMs": 2,
+      "vendorPolicy": [
+        {
+          "name": "ESLint",
+          "allowed": true,
+          "selection": "ALLOWED",
+          "selectionProvenance": "browser UI selection; operator unauthenticated"
+        },
+        {
+          "name": "CSSTree Validator",
+          "allowed": true,
+          "selection": "ALLOWED",
+          "selectionProvenance": "browser UI selection; operator unauthenticated"
+        }
+      ]
+    },
+    {
+      "disposition": "FAILED",
+      "kind": "code",
+      "runId": "37a5ce08-c008-416f-9bea-96fa4487c46e",
+      "tool": {
+        "name": "CSSTree Validator",
+        "version": "4.0.1 (bundled asset inventory)"
+      },
+      "resultRows": 1,
+      "elapsedMs": 1,
+      "vendorPolicy": [
+        {
+          "name": "ESLint",
+          "allowed": true,
+          "selection": "ALLOWED",
+          "selectionProvenance": "browser UI selection; operator unauthenticated"
+        },
+        {
+          "name": "CSSTree Validator",
+          "allowed": true,
+          "selection": "ALLOWED",
+          "selectionProvenance": "browser UI selection; operator unauthenticated"
+        }
+      ]
+    },
+    {
+      "disposition": "FAILED",
+      "kind": "http",
+      "runId": "c1702673-8916-4e34-9e3f-51e5c376be46",
+      "tool": {
+        "name": "Browser Fetch API",
+        "version": null
+      },
+      "resultRows": 2,
+      "elapsedMs": 9,
+      "vendorPolicy": [
+        {
+          "name": "ESLint",
+          "allowed": true,
+          "selection": "ALLOWED",
+          "selectionProvenance": "browser UI selection; operator unauthenticated"
+        },
+        {
+          "name": "CSSTree Validator",
+          "allowed": true,
+          "selection": "ALLOWED",
+          "selectionProvenance": "browser UI selection; operator unauthenticated"
+        }
+      ]
+    }
+  ]
+}
