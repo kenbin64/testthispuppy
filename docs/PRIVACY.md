@@ -18,7 +18,7 @@ The public browser lint demo processes pasted source in your browser. It does no
 
 ## Website agreement and browsing
 
-Browsing and reading the website requires no agreement. Browser testing tools require an affirmative acknowledgment; the acknowledgment lives only in the current tab's JavaScript memory while the page is active. It is not transmitted to TestThisPuppy or held on our server, does not set a cookie or use persistent browser storage, and is cleared on reload or when the page or tab closes. The official source download form asks for a separate affirmative checkbox but does not submit an acceptance value or identity. Any optional acknowledgment record in the installed local application is a separate local workflow, not a site record.
+Browsing, reading, and using the website's browser testing tools do not require agreement. The official source download form requires an affirmative checkbox but does not submit an acceptance value or identity. Acceptance is not transmitted to TestThisPuppy or held on our server and does not use a cookie or persistent browser storage. Any optional acknowledgment record in the installed local application is a separate local workflow, not a site record.
 
 ## Hosting and usage statistics
 
