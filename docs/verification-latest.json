@@ -1,8 +1,8 @@
 {
   "schema": "testthispuppy-native-self-test/v1",
-  "runDate": "2026-12-29",
-  "sourceCommit": "6c62830a85f521d4c5834bc5eb01e8913db5c440",
-  "scope": "unit and module checks on frozen released source",
+  "runDate": "2026-12-30",
+  "sourceCommit": "cf7538ce3f095ff3503d7eee6b669d8d6e60ae89",
+  "scope": "Per-run native unit and module counts on corrected isolated runtime; three real repetitions, all passed; total executions recorded separately",
   "modules": {
     "puppy": {
       "nativeTests": 219,
@@ -35,6 +35,16 @@
   "verificationStatus": "VERIFIED",
   "outcome": "passed_selected_checks",
   "behaviorTestsExecuted": true,
-  "sourceReportSha256": "23e18dd4edfd2d6af1bc31b68827c223bc434e049bf5fd3bba3b8322897fdb42",
-  "publicSummary": "238 of 238 native tests passed (219 engine, 19 demo); 0 failed, 0 skipped. Run 2026-12-29; source commit 6c62830. 1 separate compilation check(s) passed. TestThisPuppy reported VERIFIED for the selected unit/module checks."
+  "sourceReportSha256": "fe243bc2462f9d3a79c70013aba8dfc5cba3130652b1ea615e0d040f99c071f9",
+  "publicSummary": "238 of 238 native tests passed (219 engine, 19 demo) in each of three runs; 714/714 total native executions, zero failed or skipped. Run 2026-12-30; source commit cf7538c. Three separate compilation checks passed. TestThisPuppy reported VERIFIED.",
+  "repeatedRun": {
+    "attempts": 3,
+    "nativeTestExecutions": 714,
+    "passed": 714,
+    "failed": 0,
+    "skipped": 0,
+    "compilationChecksPassed": 3,
+    "selectedChecksPassed": 717,
+    "review": 0
+  }
 }

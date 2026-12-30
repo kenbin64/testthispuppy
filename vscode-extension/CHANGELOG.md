@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.1.1 (candidate)
+## 0.1.2
+
+- Document the verified Node Inspector reliability correction and link the actual recovery evidence.
+- The extension continues to use the separately installed local runner; no debugger engine is bundled.
+
+
+## 0.1.1
 
 - Distinguish verification from runner completion, display independently reported test-case counts, and preserve unknown counts.
 - Partial, unverified and legacy evidence cannot imply verified test coverage. Issue drafts require observed failures.

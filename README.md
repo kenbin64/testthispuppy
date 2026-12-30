@@ -24,7 +24,7 @@ Use `ai.cmd REQUEST.json NEW-RESULT.json` on Windows or `sh ai.sh REQUEST.json N
 - The local workbench includes individual result status indicators and a puppy reaction (with optional audio); review/skip are not passing tests.
 
 <!-- TTP_NATIVE_EVIDENCE_START -->
-**Latest native self-test.** 238 of 238 native tests passed (219 engine, 19 demo); 0 failed, 0 skipped. Run 2026-12-29; source commit 6c62830. 1 separate compilation check(s) passed. TestThisPuppy reported VERIFIED for the selected unit/module checks. See the [generated evidence record](docs/verification-latest.json). This is a developer-controlled self-test, not an independent third-party evaluation.
+**Latest native self-test.** 238 of 238 native tests passed in each of three runs (219 engine, 19 demo per run; 714/714 total native executions), with 0 failed and 0 skipped. Run 2026-12-30; source commit cf7538c. Three separate compilation checks passed. TestThisPuppy reported VERIFIED for the selected unit/module checks. See the [generated evidence record](docs/verification-latest.json) and [Node Inspector recovery benchmark](docs/INSPECTOR-RECOVERY-2026-12-30.md). This is a developer-controlled self-test, not an independent third-party evaluation.
 <!-- TTP_NATIVE_EVIDENCE_END -->
 ## Regular testing workflow for developers and AI assistants
 

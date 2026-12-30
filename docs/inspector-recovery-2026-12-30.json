@@ -1,0 +1,54 @@
+{
+  "schema": "testthispuppy-inspector-recovery/v1",
+  "runDate": "2026-12-30",
+  "baseCommit": "d8089e2fee1dee3ac3101142887dee4884086b2c",
+  "runtimeCommit": "cf7538ce3f095ff3503d7eee6b669d8d6e60ae89",
+  "patchSha256": "551663EBDBD8EFFBB1582077F2974FAE0821D36C4D9B8699A03F1FD8E177A30E",
+  "scope": "Developer-controlled native tests executed by unchanged released TestThisPuppy; not independent third-party certification",
+  "baseline": {
+    "attempts": 3,
+    "nativeExecutions": 714,
+    "passed": 713,
+    "failed": 1,
+    "skipped": 0,
+    "compileChecksPassed": 3,
+    "elapsedSeconds": 422.2147441,
+    "failure": "WebDebugSessionTest.realPauseScopeAndResume: Runtime.enable timed out",
+    "reportSha256": "5d9fcfb2c6126ea3379b095c3fda25afd5dca220706270ae10535bb1c9daa69a"
+  },
+  "candidate": {
+    "attempts": 3,
+    "nativeExecutions": 714,
+    "passed": 714,
+    "failed": 0,
+    "skipped": 0,
+    "compileChecksPassed": 3,
+    "elapsedSeconds": 315.6700569,
+    "reportSha256": "fe243bc2462f9d3a79c70013aba8dfc5cba3130652b1ea615e0d040f99c071f9"
+  },
+  "workingApp": {
+    "nativeTests": 238,
+    "passed": 238,
+    "failed": 0,
+    "skipped": 0,
+    "compileChecksPassed": 1,
+    "elapsedSeconds": 101.2658941,
+    "verificationStatus": "VERIFIED",
+    "reportSha256": "2b0680a95b13ffb12e7d13d41766a98b328864eb482521baf6207804706cdba8"
+  },
+  "faultInjection": {
+    "scope": "Real Node subprocess and native Inspector transport; selected real Runtime.enable acknowledgements deliberately withheld by a separate test fixture",
+    "originalPassed": 0,
+    "originalFailed": 2,
+    "correctedPassed": 2,
+    "correctedFailed": 0,
+    "originalReportSha256": "1812621180baaa8836d4f15efa4d66f464ee7bb104fe1af0d6ba0a450303627d",
+    "correctedReportSha256": "55c838d84a9a5d6bd5a7b032933d4f4418c92bf9e144c729e3027a0728f57e17"
+  },
+  "sourceChange": {
+    "files": 1,
+    "insertions": 23,
+    "deletions": 2
+  },
+  "timingNote": "Elapsed times reflect different system conditions; no causal speedup is claimed."
+}

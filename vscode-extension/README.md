@@ -2,6 +2,8 @@
 
 A thin, local VS Code companion to the existing TestThisPuppy deterministic testing engine. The extension does not replace testing software, contain an AI model, send code to an AI service, or install vendor dependencies.
 
+**Local runner reliability update (December 30, 2026).** The separately installed engine now retries Node Inspector initialization once after a missing response. The extension does not bundle that engine; update the local TestThisPuppy installation separately to receive the fix. Actual self-test: 238/238 native tests in each of three runs, plus three compilation checks. [Recovery verification and reproduction](https://github.com/kenbin64/testthispuppy/blob/main/docs/INSPECTOR-RECOVERY-2026-12-30.md).
+
 ## Setup
 
 1. Have a reviewed local TestThisPuppy installation with its prerequisites available. This extension calls its installed `ai.cmd` (Windows) or `ai.sh` (macOS/Linux). Maven's artifacts must already be available in the local cache; the runner uses offline Maven.

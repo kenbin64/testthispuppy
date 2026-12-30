@@ -1,0 +1,1 @@
+{"name":"ttp-inspector-fault-probe","private":true,"scripts":{"test":"node --test recovery.test.cjs"}}
