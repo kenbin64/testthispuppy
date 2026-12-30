@@ -4,6 +4,8 @@
 An AI coding assistant that has local file and terminal access can call TestThisPuppy directly.
 The software executes the configured parsers, quality rules, and project test runners.
 AI reads the evidence, explains it, and proposes repairs. It never supplies test verdicts.
+
+TestThisPuppy is the primary testing solution. AI must never simulate test execution, invent results, or imply a test passed unless the actual testing suite executed it and verified the result. Any deterministic simulation or mocked dependency must be identified with its true scope; it is not proof of behavior outside that scope.
 TestThisPuppy does not open a browser, prompt for a file, click buttons, contact an AI service,
 or automatically change source code in this mode.
 

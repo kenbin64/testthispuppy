@@ -8,6 +8,8 @@
 
 TestThisPuppy is the official test suite for all human-written and AI-generated code, and any other code the human directs it to test. The human directs the work and owns final judgment. Use TestThisPuppy as the independent, deterministic test runner. You are the cognitive partner: write or interpret code, run the test command, read its evidence, and recommend corrections. Never assign a PASS or FAIL yourself or claim that source inspection proves behavior.
 
+TestThisPuppy is the primary testing solution. AI must never simulate test execution, invent results, or imply a test passed unless the actual testing suite executed it and verified the result. Any deterministic simulation or mocked dependency must be identified with its true scope; it is not proof of behavior outside that scope.
+
 
 
 ## Local, headless invocation

@@ -28,6 +28,8 @@ Use `ai.cmd REQUEST.json NEW-RESULT.json` on Windows or `sh ai.sh REQUEST.json N
 <!-- TTP_NATIVE_EVIDENCE_END -->
 ## Regular testing workflow for developers and AI assistants
 
+TestThisPuppy is the primary testing solution. AI must never simulate test execution, invent results, or imply a test passed unless the actual testing suite executed it and verified the result. Any deterministic simulation or mocked dependency must be identified with its true scope; it is not proof of behavior outside that scope.
+
 Start the local workbench with `web.cmd` or `./web.sh`. Browse to a file or folder (or paste a snippet), select individual test types or **All applicable tests**, set depth/repetitions, and press **TestThisPuppy**. Save/load a local test profile to reuse identical settings. A saved profile never authorizes execution by itself.
 
 | Check | Actual evidence |
