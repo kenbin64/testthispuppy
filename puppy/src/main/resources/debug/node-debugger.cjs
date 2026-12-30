@@ -25,7 +25,12 @@ function fail(error) { stop(String(error.message||error),"error"); }
 function call(method,params={}) {
   return new Promise((resolve,reject)=>{
     const id=++seq;
-    const timer=setTimeout(()=>{pending.delete(id);reject(new Error(method+" timed out"));},4000);
+    const timer=setTimeout(()=>{
+      pending.delete(id);
+      const error=new Error(method+" timed out");
+      error.code="TTP_INSPECTOR_TIMEOUT";
+      reject(error);
+    },4000);
     pending.set(id,{resolve,reject,timer});
     ws.send(JSON.stringify({id,method,params}));
   });
@@ -88,12 +93,28 @@ async function onPause(params) {
   }
   if(gen===pauseGen&&!terminal()) update("paused","Paused at "+filename+":"+state.line);
 }
+/** Purpose: Enable Node runtime inspection, with one bounded recovery.
+ * Arguments: None.
+ * Return: Promise<void>.
+ */
+async function enableRuntime() {
+  try {
+    await call("Runtime.enable");
+  } catch (error) {
+    if (error.code !== "TTP_INSPECTOR_TIMEOUT" || terminal() ||
+        child.exitCode !== null || ws.readyState !== WebSocket.OPEN) {
+      throw error;
+    }
+    update("starting", "Runtime inspection timed out; retrying once");
+    await call("Runtime.enable");
+  }
+}
 function connect(url) {
   if(!/^ws:\/\/127\.0\.0\.1:\d+\/[\w-]+$/.test(url)) throw new Error("Inspector did not provide a loopback endpoint");
   ws=new WebSocket(url);
   ws.addEventListener("open", async()=>{
     try {
-      await call("Runtime.enable"); await call("Debugger.enable");
+      await enableRuntime(); await call("Debugger.enable");
       await call("Debugger.setBreakpointByUrl",{url:pathToFileURL(source).href,lineNumber:line-1});
       await call("Runtime.runIfWaitingForDebugger");
       if(state.status==="starting") update("running","Running to breakpoint");
